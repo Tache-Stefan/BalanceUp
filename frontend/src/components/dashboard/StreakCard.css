@@ -1,0 +1,138 @@
+.streak-card-wrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.streak-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  border: 1px solid transparent;
+  cursor: default;
+  user-select: none;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.streak-card:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(27, 67, 50, 0.2);
+}
+
+.streak-card--logged {
+  background-color: #eaf4ec;
+  border-color: #d6eadb;
+  color: #1b4332;
+}
+
+.streak-card--pending {
+  background-color: #fef7e6;
+  border-color: #f3dfa8;
+  color: #7c4d0f;
+}
+
+.streak-card--inactive {
+  background-color: #eaf4ec;
+  border-color: #d6eadb;
+  color: #1b4332;
+}
+
+.streak-card--loading {
+  background-color: #f3f4f6;
+  border-color: #e5e7eb;
+  min-width: 118px;
+  height: 28px;
+}
+
+.streak-card__icon {
+  flex-shrink: 0;
+}
+
+.streak-card__label {
+  white-space: nowrap;
+}
+
+.streak-card__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.streak-card__dot--logged {
+  background-color: #2d6a4f;
+}
+
+.streak-card__dot--pending {
+  background-color: #d97706;
+}
+
+.streak-card__tooltip {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  left: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: 230px;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  background-color: #1f2937;
+  color: #f9fafb;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.4;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-2px);
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease,
+    visibility 0.15s ease;
+}
+
+.streak-card__tooltip-status {
+  font-weight: 600;
+}
+
+.streak-card-wrapper:hover .streak-card__tooltip,
+.streak-card-wrapper:focus-within .streak-card__tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.streak-card__skeleton-icon {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background-color: #e5e7eb;
+  animation: streak-pulse 1.4s ease-in-out infinite;
+}
+
+.streak-card__skeleton-text {
+  width: 72px;
+  height: 10px;
+  border-radius: 9999px;
+  background-color: #e5e7eb;
+  animation: streak-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes streak-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}

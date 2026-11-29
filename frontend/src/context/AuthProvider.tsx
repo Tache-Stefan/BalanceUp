@@ -91,6 +91,30 @@ export function AuthProvider({ children }: AuthProviderProps) {
     setHydratedToken(null);
   }, []);
 
+  const refreshUser = useCallback(async (): Promise<AuthUser | null> => {
+    if (!token) {
+      return null;
+    }
+
+    try {
+      const currentUser = await authService.getCurrentUser(token);
+      if (getToken() !== token) {
+        return null;
+      }
+      setUser(currentUser);
+      setHydratedToken(token);
+      return currentUser;
+    } catch (error: unknown) {
+      if (getToken() === token && error instanceof ApiError && error.status === 401) {
+        clearToken();
+        setTokenState(null);
+        setUser(null);
+        setHydratedToken(null);
+      }
+      return null;
+    }
+  }, [token]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       token,
@@ -100,8 +124,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       login,
       register,
       logout,
+      refreshUser,
     }),
-    [token, user, isLoading, login, register, logout],
+    [token, user, isLoading, login, register, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
