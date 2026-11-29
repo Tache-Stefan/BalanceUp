@@ -1,0 +1,219 @@
+.budget-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+  background-color: rgba(17, 24, 39, 0.45);
+}
+
+.budget-modal {
+  width: 100%;
+  max-width: 460px;
+  background-color: #ffffff;
+  border: 1px solid #e7ece8;
+  border-radius: 16px;
+  padding: 1.75rem;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18);
+}
+
+.budget-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.budget-modal__title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.budget-modal__subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.875rem;
+  color: #6b7280;
+}
+
+.budget-modal__close {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.budget-modal__close:hover:not(:disabled) {
+  background-color: #f3f4f6;
+  color: #111827;
+}
+
+.budget-modal__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.75rem;
+  border-radius: 9999px;
+  background-color: #eaf4ec;
+  color: #1b4332;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-bottom: 1.1rem;
+}
+
+.budget-modal__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.budget-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.budget-modal__field label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.budget-modal__field select,
+.budget-modal__field input {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+  color: #111827;
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+}
+
+.budget-modal__field select:focus,
+.budget-modal__field input:focus {
+  outline: none;
+  border-color: #1b4332;
+  box-shadow: 0 0 0 3px rgba(27, 67, 50, 0.14);
+}
+
+.budget-modal__field select:disabled,
+.budget-modal__field input:disabled {
+  background-color: #f3f4f6;
+  cursor: not-allowed;
+}
+
+.budget-modal__amount-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.budget-modal__amount-wrap input {
+  padding-right: 3.25rem;
+}
+
+.budget-modal__currency {
+  position: absolute;
+  right: 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #6b7280;
+  pointer-events: none;
+}
+
+.budget-modal__hint {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.budget-modal__error {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #dc2626;
+}
+
+.budget-modal__alert {
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  font-size: 0.875rem;
+}
+
+.budget-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.budget-modal__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-left: auto;
+}
+
+.budget-btn {
+  padding: 0.6rem 1.05rem;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.budget-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.budget-btn--primary {
+  background-color: #1b4332;
+  color: #ffffff;
+}
+
+.budget-btn--primary:hover:not(:disabled) {
+  background-color: #143326;
+}
+
+.budget-btn--secondary {
+  background-color: #ffffff;
+  border-color: #d1d5db;
+  color: #374151;
+}
+
+.budget-btn--secondary:hover:not(:disabled) {
+  background-color: #f9fafb;
+}
+
+.budget-btn--danger {
+  background-color: #ffffff;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.budget-btn--danger:hover:not(:disabled) {
+  background-color: #fef2f2;
+}
