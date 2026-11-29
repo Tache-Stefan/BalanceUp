@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../context/authContext";
@@ -39,9 +40,11 @@ function renderHomeWithAuth(overrides: Partial<AuthContextValue> = {}) {
   return {
     value,
     ...render(
-      <AuthContext.Provider value={value}>
-        <HomePage />
-      </AuthContext.Provider>,
+      <MemoryRouter>
+        <AuthContext.Provider value={value}>
+          <HomePage />
+        </AuthContext.Provider>
+      </MemoryRouter>,
     ),
   };
 }
@@ -167,10 +170,12 @@ describe("HomePage", () => {
     }
 
     render(
-      <AuthProvider>
-        <HomePage />
-        <RefreshTrigger />
-      </AuthProvider>,
+      <MemoryRouter>
+        <AuthProvider>
+          <HomePage />
+          <RefreshTrigger />
+        </AuthProvider>
+      </MemoryRouter>,
     );
 
     expect(await screen.findByText("0-Day Streak")).toBeInTheDocument();

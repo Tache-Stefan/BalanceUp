@@ -1,0 +1,256 @@
+from decimal import Decimal
+
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.security import create_access_token, hash_password
+from app.models.enums import CategoryType, UserRole
+from app.models.finance import Category, Transaction
+from app.models.user import User
+
+
+def _create_user(db: Session, *, email: str, is_active: bool = True) -> User:
+    user = User(
+        email=email,
+        display_name="Budget Test User",
+        password_hash=hash_password("password123"),
+        role=UserRole.USER,
+        is_active=is_active,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def _auth_headers(user: User) -> dict[str, str]:
+    token = create_access_token(user_id=user.id, role=user.role)
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _get_global_category(db: Session, name: str, cat_type: CategoryType) -> Category:
+    category = db.scalar(
+        select(Category).where(
+            Category.user_id.is_(None),
+            Category.name == name,
+            Category.type == cat_type,
+        )
+    )
+    assert category is not None
+    return category
+
+
+def test_budgets_require_active_authenticated_user(client: TestClient, db_session: Session) -> None:
+    assert client.get("/api/v1/budgets").status_code == 401
+    assert client.put("/api/v1/budgets", json={}).status_code == 401
+    assert client.delete("/api/v1/budgets/1").status_code == 401
+
+    inactive_user = _create_user(db_session, email="inactive-budget@example.com", is_active=False)
+    res = client.get("/api/v1/budgets", headers=_auth_headers(inactive_user))
+    assert res.status_code == 403
+
+
+def test_upsert_list_and_delete_monthly_budgets_with_spending_progress(
+    client: TestClient, db_session: Session
+) -> None:
+    user = _create_user(db_session, email="budget-owner@example.com")
+    other = _create_user(db_session, email="budget-other@example.com")
+    headers = _auth_headers(user)
+    other_headers = _auth_headers(other)
+
+    groceries = _get_global_category(db_session, "Groceries", CategoryType.EXPENSE)
+    entertainment = _get_global_category(db_session, "Entertainment", CategoryType.EXPENSE)
+
+    # Record November 2026 expenses (plus one December expense that must not count in November)
+    db_session.add_all(
+        [
+            Transaction(
+                user_id=user.id,
+                category_id=groceries.id,
+                amount=Decimal("650.00"),
+                transaction_date="2026-11-10",
+                description="Supermarket",
+            ),
+            Transaction(
+                user_id=user.id,
+                category_id=groceries.id,
+                amount=Decimal("100.00"),
+                transaction_date="2026-12-01",
+                description="December groceries",
+            ),
+            Transaction(
+                user_id=user.id,
+                category_id=entertainment.id,
+                amount=Decimal("120.00"),
+                transaction_date="2026-11-12",
+                description="Cinema",
+            ),
+            Transaction(
+                user_id=other.id,
+                category_id=groceries.id,
+                amount=Decimal("500.00"),
+                transaction_date="2026-11-15",
+                description="Other user groceries",
+            ),
+        ]
+    )
+    db_session.commit()
+
+    # Create Groceries limit of 800 (650/800 = 81.25% -> 81.2 -> warning_80)
+    create_groceries = client.put(
+        "/api/v1/budgets",
+        headers=headers,
+        json={
+            "category_id": groceries.id,
+            "month": "2026-11",
+            "limit_amount": "800.00",
+        },
+    )
+    assert create_groceries.status_code == 200
+    g_data = create_groceries.json()
+    assert g_data["month"] == "2026-11-01"
+    assert Decimal(g_data["limit_amount"]) == Decimal("800.00")
+    assert Decimal(g_data["spent_amount"]) == Decimal("650.00")
+    assert Decimal(g_data["remaining_amount"]) == Decimal("150.00")
+    assert g_data["percentage_used"] == 81.2
+    assert g_data["alert_level"] == "warning_80"
+
+    # Create Entertainment limit of 300 (120/300 = 40.0% -> under_80)
+    create_ent = client.put(
+        "/api/v1/budgets",
+        headers=headers,
+        json={
+            "category_id": entertainment.id,
+            "month": "2026-11-15",
+            "limit_amount": "300.00",
+        },
+    )
+    assert create_ent.status_code == 200
+    assert create_ent.json()["month"] == "2026-11-01"
+    assert create_ent.json()["alert_level"] == "under_80"
+
+    # Upsert Groceries limit down to 600 (650/600 = 108.3% -> exceeded)
+    update_groceries = client.put(
+        "/api/v1/budgets",
+        headers=headers,
+        json={
+            "category_id": groceries.id,
+            "month": "2026-11",
+            "limit_amount": "600.00",
+        },
+    )
+    assert update_groceries.status_code == 200
+    assert update_groceries.json()["id"] == g_data["id"]
+    assert Decimal(update_groceries.json()["remaining_amount"]) == Decimal("-50.00")
+    assert update_groceries.json()["alert_level"] == "exceeded"
+
+    # List overview for November 2026
+    overview_res = client.get("/api/v1/budgets?month=2026-11", headers=headers)
+    assert overview_res.status_code == 200
+    overview = overview_res.json()
+    assert overview["month"] == "2026-11-01"
+    assert Decimal(overview["total_limit"]) == Decimal("900.00")
+    assert Decimal(overview["total_spent"]) == Decimal("770.00")
+    assert Decimal(overview["total_remaining"]) == Decimal("130.00")
+    assert overview["overall_percentage"] == 85.6
+    assert [item["category_name"] for item in overview["budgets"]] == [
+        "Entertainment",
+        "Groceries",
+    ]
+
+    # Recurring limits also appear in December 2026 with December-only spending (100.00)
+    dec_res = client.get("/api/v1/budgets?month=2026-12", headers=headers)
+    assert dec_res.status_code == 200
+    dec_overview = dec_res.json()
+    assert dec_overview["month"] == "2026-12-01"
+    assert Decimal(dec_overview["total_limit"]) == Decimal("900.00")
+    assert Decimal(dec_overview["total_spent"]) == Decimal("100.00")
+    assert Decimal(dec_overview["total_remaining"]) == Decimal("800.00")
+    assert [item["category_name"] for item in dec_overview["budgets"]] == [
+        "Entertainment",
+        "Groceries",
+    ]
+
+    # Other user cannot see or delete this budget
+    assert (
+        client.get("/api/v1/budgets?month=2026-11", headers=other_headers).json()["budgets"] == []
+    )
+    assert (
+        client.delete(f"/api/v1/budgets/{g_data['id']}", headers=other_headers).status_code == 404
+    )
+
+    # Owner deletes budget and it is removed across all months
+    assert client.delete(f"/api/v1/budgets/{g_data['id']}", headers=headers).status_code == 204
+    assert client.delete(f"/api/v1/budgets/{g_data['id']}", headers=headers).status_code == 404
+    dec_after_delete = client.get("/api/v1/budgets?month=2026-12", headers=headers).json()
+    assert [item["category_name"] for item in dec_after_delete["budgets"]] == ["Entertainment"]
+
+
+def test_upsert_budget_validation_and_category_guards(
+    client: TestClient, db_session: Session
+) -> None:
+    user = _create_user(db_session, email="budget-guards@example.com")
+    other = _create_user(db_session, email="budget-guards-other@example.com")
+    headers = _auth_headers(user)
+
+    salary = _get_global_category(db_session, "Salary", CategoryType.INCOME)
+    groceries = _get_global_category(db_session, "Groceries", CategoryType.EXPENSE)
+
+    inactive_cat = Category(
+        user_id=None,
+        name="Archived Expense",
+        type=CategoryType.EXPENSE,
+        is_active=False,
+    )
+    other_cat = Category(
+        user_id=other.id,
+        name="Other Private Expense",
+        type=CategoryType.EXPENSE,
+        is_active=True,
+    )
+    db_session.add_all([inactive_cat, other_cat])
+    db_session.commit()
+
+    # Invalid month query
+    assert client.get("/api/v1/budgets?month=not-a-month", headers=headers).status_code == 422
+
+    # Non-positive amount
+    assert (
+        client.put(
+            "/api/v1/budgets",
+            headers=headers,
+            json={"category_id": groceries.id, "month": "2026-11", "limit_amount": "0"},
+        ).status_code
+        == 422
+    )
+
+    # Income category rejected
+    assert (
+        client.put(
+            "/api/v1/budgets",
+            headers=headers,
+            json={"category_id": salary.id, "month": "2026-11", "limit_amount": "500.00"},
+        ).status_code
+        == 400
+    )
+
+    # Inactive category rejected
+    assert (
+        client.put(
+            "/api/v1/budgets",
+            headers=headers,
+            json={"category_id": inactive_cat.id, "month": "2026-11", "limit_amount": "500.00"},
+        ).status_code
+        == 400
+    )
+
+    # Other user's private category returns 404
+    assert (
+        client.put(
+            "/api/v1/budgets",
+            headers=headers,
+            json={"category_id": other_cat.id, "month": "2026-11", "limit_amount": "500.00"},
+        ).status_code
+        == 404
+    )
