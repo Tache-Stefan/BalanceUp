@@ -6,13 +6,17 @@ from sqlalchemy.orm import Session
 
 from app import models  # noqa: F401
 from app.core.database import Base, engine, get_db
+from app.core.seed import seed_default_categories
 from app.main import app as fastapi_app
 
 
 @pytest.fixture(scope="session")
 def ensure_schema() -> None:
-    """Ensure all SQLAlchemy tables exist on fresh PostgreSQL instances (e.g., in CI)."""
+    """Ensure all SQLAlchemy tables and default categories exist on fresh PostgreSQL instances."""
     Base.metadata.create_all(bind=engine)
+    with Session(bind=engine) as session:
+        seed_default_categories(session)
+        session.commit()
 
 
 @pytest.fixture()

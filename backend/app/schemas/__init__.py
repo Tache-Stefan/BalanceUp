@@ -5,9 +5,11 @@ from app.schemas.auth import (
     UserRegisterRequest,
     UserResponse,
 )
+from app.schemas.category import CategoryResponse
 
 __all__ = [
     "AuthResponse",
+    "CategoryResponse",
     "TokenPayload",
     "UserLoginRequest",
     "UserRegisterRequest",
