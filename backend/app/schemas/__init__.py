@@ -6,6 +6,13 @@ from app.schemas.auth import (
     UserResponse,
 )
 from app.schemas.category import CategoryResponse
+from app.schemas.csv_import import (
+    CsvImportConfirmRequest,
+    CsvImportConfirmResponse,
+    CsvImportConfirmRow,
+    CsvImportPreviewResponse,
+    CsvImportPreviewRow,
+)
 from app.schemas.transaction import (
     TransactionCategorySummary,
     TransactionCreateRequest,
@@ -16,6 +23,11 @@ from app.schemas.transaction import (
 __all__ = [
     "AuthResponse",
     "CategoryResponse",
+    "CsvImportConfirmRequest",
+    "CsvImportConfirmResponse",
+    "CsvImportConfirmRow",
+    "CsvImportPreviewResponse",
+    "CsvImportPreviewRow",
     "TokenPayload",
     "TransactionCategorySummary",
     "TransactionCreateRequest",
