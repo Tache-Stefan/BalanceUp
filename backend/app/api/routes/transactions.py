@@ -1,6 +1,16 @@
 from datetime import date
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    Header,
+    HTTPException,
+    Query,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_active_user
@@ -8,10 +18,21 @@ from app.core.database import get_db
 from app.models.enums import CategoryType
 from app.models.finance import Transaction
 from app.models.user import User
+from app.schemas.csv_import import (
+    CsvImportConfirmRequest,
+    CsvImportConfirmResponse,
+    CsvImportPreviewResponse,
+)
 from app.schemas.transaction import (
     TransactionCreateRequest,
     TransactionResponse,
     TransactionUpdateRequest,
+)
+from app.services.csv_import_service import (
+    MAX_CSV_FILE_SIZE_BYTES,
+    InvalidCsvFileError,
+    confirm_csv_import,
+    preview_revolut_csv,
 )
 from app.services.gamification_service import InvalidTimezoneError
 from app.services.transaction_service import (
@@ -80,6 +101,72 @@ def list_transactions_endpoint(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         ) from exc
+
+
+@router.post(
+    "/import/preview",
+    response_model=CsvImportPreviewResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def preview_csv_import_endpoint(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+) -> CsvImportPreviewResponse:
+    """Parse an uploaded Revolut CSV export, filter to completed RON rows, and flag duplicates."""
+    filename = file.filename or "statement.csv"
+    if filename and not filename.lower().endswith(".csv"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only .csv files are supported.",
+        )
+
+    raw_bytes = await file.read(MAX_CSV_FILE_SIZE_BYTES + 1)
+    try:
+        return preview_revolut_csv(
+            db,
+            user_id=current_user.id,
+            raw_bytes=raw_bytes,
+            filename=filename,
+        )
+    except InvalidCsvFileError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post(
+    "/import/confirm",
+    response_model=CsvImportConfirmResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def confirm_csv_import_endpoint(
+    payload: CsvImportConfirmRequest,
+    x_timezone: str | None = Header(default=None, alias="X-Timezone"),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+) -> CsvImportConfirmResponse:
+    """Persist reviewed CSV transactions atomically and update the user's daily streak."""
+    try:
+        transactions, skipped_duplicate_count = confirm_csv_import(
+            db,
+            current_user,
+            payload,
+            tz_name=x_timezone,
+        )
+    except InvalidTimezoneError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        ) from exc
+    except CategoryNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except InactiveCategoryError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    return CsvImportConfirmResponse(
+        imported_count=len(transactions),
+        skipped_duplicate_count=skipped_duplicate_count,
+        transactions=[TransactionResponse.model_validate(tx) for tx in transactions],
+    )
 
 
 @router.get(
