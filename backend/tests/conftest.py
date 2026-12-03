@@ -2,6 +2,7 @@ from collections.abc import Generator
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app import models  # noqa: F401
@@ -15,6 +16,12 @@ def ensure_schema() -> None:
     """Ensure all SQLAlchemy tables and default categories exist on fresh PostgreSQL instances."""
     Base.metadata.create_all(bind=engine)
     with Session(bind=engine) as session:
+        session.execute(
+            text(
+                "ALTER TABLE savings_goals "
+                "ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
+            )
+        )
         seed_default_categories(session)
         session.commit()
 

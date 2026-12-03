@@ -1,0 +1,168 @@
+.budget-progress-card {
+  background-color: #ffffff;
+  border: 1px solid #e7ece8;
+  border-radius: 16px;
+  padding: 1.25rem 1.35rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+}
+
+.budget-progress-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.budget-progress-card__title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.budget-progress-card__pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.6rem;
+  border-radius: 9999px;
+  background-color: #edf5ef;
+  color: #1b4332;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.budget-progress-card__pill--alert {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.budget-progress-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.budget-progress-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.34rem;
+}
+
+.budget-progress-row__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.budget-progress-row__name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.budget-progress-row__name {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #374151;
+}
+
+.budget-progress-row__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+}
+
+.budget-progress-row__badge--warning_80 {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.budget-progress-row__badge--exceeded {
+  background-color: #ffedd5;
+  color: #c2410c;
+}
+
+.budget-progress-row__amounts {
+  font-size: 0.82rem;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.budget-progress-row__amounts strong {
+  color: #111827;
+  font-weight: 700;
+}
+
+.budget-progress-row__track {
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #eef2ef;
+  overflow: hidden;
+}
+
+.budget-progress-row__fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.25s ease;
+}
+
+.budget-progress-card__footer {
+  padding-top: 0.45rem;
+  border-top: 1px solid #f0f3f1;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.budget-progress-card__link {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #1b4332;
+  text-decoration: none;
+}
+
+.budget-progress-card__link:hover {
+  text-decoration: underline;
+}
+
+.budget-progress-card__empty {
+  padding: 0.9rem 0.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.budget-progress-card__empty p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #6b7280;
+}
+
+.budget-progress-card__cta {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.45rem 0.85rem;
+  border-radius: 9px;
+  background-color: #edf5ef;
+  color: #1b4332;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.budget-progress-card__cta:hover {
+  background-color: #dff0e4;
+}

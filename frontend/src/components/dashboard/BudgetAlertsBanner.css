@@ -1,0 +1,251 @@
+.budget-alerts-banner {
+  border-radius: 14px;
+  padding: 0.95rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.budget-alerts-banner--warning {
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #78350f;
+}
+
+.budget-alerts-banner--exceeded {
+  background-color: #fff7ed;
+  border: 1px solid #fed7aa;
+  color: #7c2d12;
+}
+
+.budget-alerts-banner__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.budget-alerts-banner__heading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.budget-alerts-banner__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background-color: #d97706;
+}
+
+.budget-alerts-banner--exceeded .budget-alerts-banner__dot {
+  background-color: #ea580c;
+}
+
+.budget-alerts-banner__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.budget-alerts-banner__link {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #1b4332;
+  text-decoration: none;
+}
+
+.budget-alerts-banner__link:hover {
+  text-decoration: underline;
+}
+
+.budget-alerts-banner__dismiss {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.1rem 0.3rem;
+  border-radius: 6px;
+}
+
+.budget-alerts-banner__dismiss:hover {
+  background-color: rgba(0, 0, 0, 0.06);
+}
+
+.budget-alerts-banner__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.budget-alerts-banner__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.budget-alerts-banner__tag {
+  flex-shrink: 0;
+  padding: 0.12rem 0.45rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  margin-top: 0.1rem;
+}
+
+.budget-alerts-banner__tag--warning_80 {
+  background-color: #fde68a;
+  color: #92400e;
+}
+
+.budget-alerts-banner__tag--exceeded {
+  background-color: #fed7aa;
+  color: #9a3412;
+}
+
+.budget-alerts-banner__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.budget-alerts-banner__title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.budget-alerts-banner__msg {
+  margin: 0;
+  font-size: 0.8rem;
+  opacity: 0.92;
+}
+
+.alerts-bell {
+  position: relative;
+}
+
+.alerts-bell__btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #e5e7eb;
+  background-color: #ffffff;
+  color: #374151;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.alerts-bell__btn:hover {
+  background-color: #f3f7f4;
+  border-color: #c7d9cc;
+  color: #1b4332;
+}
+
+.alerts-bell__btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(27, 67, 50, 0.22);
+}
+
+.alerts-bell__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9999px;
+  background-color: #ef6436;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.alerts-bell__popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 310px;
+  background-color: #ffffff;
+  border: 1px solid #e7ece8;
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+  z-index: 40;
+}
+
+.alerts-bell__popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+}
+
+.alerts-bell__popover-header h4 {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.alerts-bell__popover-header a {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #1b4332;
+  text-decoration: none;
+}
+
+.alerts-bell__empty {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #6b7280;
+}
+
+.alerts-bell__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.alerts-bell__item {
+  padding-top: 0.55rem;
+  border-top: 1px solid #f0f3f1;
+}
+
+.alerts-bell__item:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.alerts-bell__item-title {
+  margin: 0 0 0.18rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.alerts-bell__item-msg {
+  margin: 0;
+  font-size: 0.77rem;
+  color: #4b5563;
+  line-height: 1.4;
+}

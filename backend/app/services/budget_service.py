@@ -8,6 +8,7 @@ from app.models.enums import CategoryType
 from app.models.finance import Category, MonthlyBudget, Transaction
 from app.schemas.budget import (
     BudgetAlertLevel,
+    BudgetConstructiveAlert,
     BudgetItemResponse,
     BudgetUpsertRequest,
     MonthlyBudgetsOverviewResponse,
@@ -87,6 +88,93 @@ def _get_category_spending_map(
     return {category_id: Decimal(total) for category_id, total in db.execute(stmt).all()}
 
 
+def _format_ron(amount: Decimal) -> str:
+    quantized = amount.quantize(Decimal("0.01"))
+    if quantized == quantized.to_integral_value():
+        return f"{int(quantized):,}"
+    return f"{quantized:,.2f}"
+
+
+def build_constructive_alert_text(
+    *,
+    category_name: str,
+    alert_level: BudgetAlertLevel,
+    percentage_used: float,
+    limit_amount: Decimal,
+    remaining_amount: Decimal,
+) -> tuple[str, str] | None:
+    """Return a constructive (title, message) pair for >=80% or >=100% budget consumption."""
+    if alert_level == "under_80":
+        return None
+
+    if alert_level == "warning_80":
+        title = f"{category_name} reached {percentage_used:.1f}% of your monthly limit"
+        message = (
+            f"You have {_format_ron(max(Decimal('0.00'), remaining_amount))} RON left in "
+            f"{category_name} this month. Planning your next few purchases can help you stay "
+            "comfortably on track."
+        )
+        return title, message
+
+    if remaining_amount < Decimal("0.00"):
+        over_amount = abs(remaining_amount)
+        title = f"{category_name} exceeded your monthly limit ({percentage_used:.1f}%)"
+        message = (
+            f"You are {_format_ron(over_amount)} RON over your {_format_ron(limit_amount)} RON "
+            f"{category_name} limit. Consider rebalancing from another category or adjusting "
+            "next month's limit."
+        )
+        return title, message
+
+    title = f"{category_name} reached 100% of your monthly limit"
+    message = (
+        f"You have reached your {_format_ron(limit_amount)} RON limit for {category_name}. "
+        "Pausing non-essential spending here will help keep your monthly plan balanced."
+    )
+    return title, message
+
+
+def build_constructive_alert(item: BudgetItemResponse) -> BudgetConstructiveAlert | None:
+    """Build a structured constructive alert for a budget item at >=80% consumption."""
+    if item.alert_level == "under_80":
+        return None
+
+    text = build_constructive_alert_text(
+        category_name=item.category_name,
+        alert_level=item.alert_level,
+        percentage_used=item.percentage_used,
+        limit_amount=item.limit_amount,
+        remaining_amount=item.remaining_amount,
+    )
+    assert text is not None
+    title, message = text
+    return BudgetConstructiveAlert(
+        budget_id=item.id,
+        category_id=item.category_id,
+        category_name=item.category_name,
+        alert_level=item.alert_level,
+        percentage_used=item.percentage_used,
+        spent_amount=item.spent_amount,
+        limit_amount=item.limit_amount,
+        remaining_amount=item.remaining_amount,
+        title=title,
+        message=message,
+    )
+
+
+def build_budget_alerts(items: list[BudgetItemResponse]) -> list[BudgetConstructiveAlert]:
+    """Return all active >=80% constructive alerts sorted by severity and percentage descending."""
+    alerts = [alert for item in items if (alert := build_constructive_alert(item)) is not None]
+    alerts.sort(
+        key=lambda alert: (
+            0 if alert.alert_level == "exceeded" else 1,
+            -alert.percentage_used,
+            alert.category_name.lower(),
+        )
+    )
+    return alerts
+
+
 def _to_budget_item_response(
     budget: MonthlyBudget,
     spent_amount: Decimal,
@@ -95,6 +183,14 @@ def _to_budget_item_response(
 ) -> BudgetItemResponse:
     remaining_amount = budget.limit_amount - spent_amount
     percentage_used = _compute_percentage(spent_amount, budget.limit_amount)
+    alert_level = _compute_alert_level(percentage_used)
+    alert_text = build_constructive_alert_text(
+        category_name=budget.category.name,
+        alert_level=alert_level,
+        percentage_used=percentage_used,
+        limit_amount=budget.limit_amount,
+        remaining_amount=remaining_amount,
+    )
     return BudgetItemResponse(
         id=budget.id,
         user_id=budget.user_id,
@@ -106,7 +202,8 @@ def _to_budget_item_response(
         spent_amount=spent_amount,
         remaining_amount=remaining_amount,
         percentage_used=percentage_used,
-        alert_level=_compute_alert_level(percentage_used),
+        alert_level=alert_level,
+        alert_message=alert_text[1] if alert_text is not None else None,
         created_at=budget.created_at,
     )
 
@@ -158,6 +255,7 @@ def list_monthly_budgets(
 
     total_remaining = total_limit - total_spent
     overall_percentage = _compute_percentage(total_spent, total_limit)
+    alerts = build_budget_alerts(items)
 
     return MonthlyBudgetsOverviewResponse(
         month=month,
@@ -166,6 +264,7 @@ def list_monthly_budgets(
         total_remaining=total_remaining,
         overall_percentage=overall_percentage,
         budgets=items,
+        alerts=alerts,
     )
 
 

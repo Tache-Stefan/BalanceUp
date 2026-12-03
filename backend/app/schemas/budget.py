@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from app.models.enums import CategoryType
 
 BudgetAlertLevel = Literal["under_80", "warning_80", "exceeded"]
+ActiveBudgetAlertLevel = Literal["warning_80", "exceeded"]
 
 _YEAR_MONTH_RE = re.compile(r"^(\d{4})-(\d{2})$")
 
@@ -60,7 +61,23 @@ class BudgetItemResponse(BaseModel):
     remaining_amount: Decimal
     percentage_used: float
     alert_level: BudgetAlertLevel
+    alert_message: str | None = None
     created_at: datetime
+
+
+class BudgetConstructiveAlert(BaseModel):
+    """Structured constructive warning emitted when a budget reaches 80% or 100%+."""
+
+    budget_id: int
+    category_id: int
+    category_name: str
+    alert_level: ActiveBudgetAlertLevel
+    percentage_used: float
+    spent_amount: Decimal
+    limit_amount: Decimal
+    remaining_amount: Decimal
+    title: str
+    message: str
 
 
 class MonthlyBudgetsOverviewResponse(BaseModel):
@@ -72,3 +89,4 @@ class MonthlyBudgetsOverviewResponse(BaseModel):
     total_remaining: Decimal
     overall_percentage: float
     budgets: list[BudgetItemResponse]
+    alerts: list[BudgetConstructiveAlert] = Field(default_factory=list)

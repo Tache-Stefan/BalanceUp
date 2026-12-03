@@ -10,6 +10,20 @@ export interface CategoryItem {
 }
 
 export type BudgetAlertLevel = "under_80" | "warning_80" | "exceeded";
+export type ActiveBudgetAlertLevel = "warning_80" | "exceeded";
+
+export interface BudgetConstructiveAlert {
+  budget_id: number;
+  category_id: number;
+  category_name: string;
+  alert_level: ActiveBudgetAlertLevel;
+  percentage_used: number;
+  spent_amount: string;
+  limit_amount: string;
+  remaining_amount: string;
+  title: string;
+  message: string;
+}
 
 export interface BudgetItem {
   id: number;
@@ -23,6 +37,7 @@ export interface BudgetItem {
   remaining_amount: string;
   percentage_used: number;
   alert_level: BudgetAlertLevel;
+  alert_message?: string | null;
   created_at: string;
 }
 
@@ -33,6 +48,7 @@ export interface MonthlyBudgetsOverview {
   total_remaining: string;
   overall_percentage: number;
   budgets: BudgetItem[];
+  alerts?: BudgetConstructiveAlert[];
 }
 
 export interface UpsertBudgetPayload {
