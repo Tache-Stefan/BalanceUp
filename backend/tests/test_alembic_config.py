@@ -38,6 +38,18 @@ def test_sqlalchemy_base_metadata_wiring() -> None:
     assert ModelsBase is Base
     assert set(NAMING_CONVENTION).issubset(Base.metadata.naming_convention)
     assert set(Base.metadata.tables) == EXPECTED_TABLES
+    savings_goals_columns = set(Base.metadata.tables["savings_goals"].columns.keys())
+    assert {
+        "id",
+        "user_id",
+        "name",
+        "target_amount",
+        "saved_amount",
+        "deadline",
+        "status",
+        "created_at",
+        "updated_at",
+    }.issubset(savings_goals_columns)
 
 
 def test_alembic_url_percent_escaping() -> None:

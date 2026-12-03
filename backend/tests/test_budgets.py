@@ -8,6 +8,7 @@ from app.core.security import create_access_token, hash_password
 from app.models.enums import CategoryType, UserRole
 from app.models.finance import Category, Transaction
 from app.models.user import User
+from app.services.budget_service import build_constructive_alert_text
 
 
 def _create_user(db: Session, *, email: str, is_active: bool = True) -> User:
@@ -254,3 +255,133 @@ def test_upsert_budget_validation_and_category_guards(
         ).status_code
         == 404
     )
+
+
+def test_build_constructive_alert_text_unit() -> None:
+    assert (
+        build_constructive_alert_text(
+            category_name="Groceries",
+            alert_level="under_80",
+            percentage_used=55.0,
+            limit_amount=Decimal("500.00"),
+            remaining_amount=Decimal("225.00"),
+        )
+        is None
+    )
+
+    warn = build_constructive_alert_text(
+        category_name="Groceries",
+        alert_level="warning_80",
+        percentage_used=84.0,
+        limit_amount=Decimal("500.00"),
+        remaining_amount=Decimal("80.00"),
+    )
+    assert warn is not None
+    assert "84.0%" in warn[0]
+    assert "80 RON left" in warn[1]
+
+    exact = build_constructive_alert_text(
+        category_name="Utilities",
+        alert_level="exceeded",
+        percentage_used=100.0,
+        limit_amount=Decimal("350.00"),
+        remaining_amount=Decimal("0.00"),
+    )
+    assert exact is not None
+    assert "100%" in exact[0]
+    assert "350 RON" in exact[1]
+
+    over = build_constructive_alert_text(
+        category_name="Shopping",
+        alert_level="exceeded",
+        percentage_used=115.0,
+        limit_amount=Decimal("400.00"),
+        remaining_amount=Decimal("-60.00"),
+    )
+    assert over is not None
+    assert "exceeded" in over[0].lower()
+    assert "60 RON over" in over[1]
+
+
+def test_monthly_budgets_emit_sorted_constructive_alerts(
+    client: TestClient, db_session: Session
+) -> None:
+    user = _create_user(db_session, email="budget-alerts@example.com")
+    headers = _auth_headers(user)
+
+    groceries = _get_global_category(db_session, "Groceries", CategoryType.EXPENSE)
+    utilities = _get_global_category(db_session, "Utilities", CategoryType.EXPENSE)
+    entertainment = _get_global_category(db_session, "Entertainment", CategoryType.EXPENSE)
+
+    db_session.add_all(
+        [
+            Transaction(
+                user_id=user.id,
+                category_id=groceries.id,
+                amount=Decimal("420.00"),
+                transaction_date="2026-11-05",
+                description="Market",
+            ),
+            Transaction(
+                user_id=user.id,
+                category_id=utilities.id,
+                amount=Decimal("360.00"),
+                transaction_date="2026-11-07",
+                description="Electricity",
+            ),
+            Transaction(
+                user_id=user.id,
+                category_id=entertainment.id,
+                amount=Decimal("100.00"),
+                transaction_date="2026-11-09",
+                description="Cinema",
+            ),
+        ]
+    )
+    db_session.commit()
+
+    # Groceries: 420/500 = 84% -> warning_80
+    assert (
+        client.put(
+            "/api/v1/budgets",
+            headers=headers,
+            json={"category_id": groceries.id, "month": "2026-11", "limit_amount": "500.00"},
+        ).status_code
+        == 200
+    )
+    # Utilities: 360/300 = 120% -> exceeded
+    assert (
+        client.put(
+            "/api/v1/budgets",
+            headers=headers,
+            json={"category_id": utilities.id, "month": "2026-11", "limit_amount": "300.00"},
+        ).status_code
+        == 200
+    )
+    # Entertainment: 100/300 = 33.3% -> under_80 (no alert)
+    assert (
+        client.put(
+            "/api/v1/budgets",
+            headers=headers,
+            json={"category_id": entertainment.id, "month": "2026-11", "limit_amount": "300.00"},
+        ).status_code
+        == 200
+    )
+
+    res = client.get("/api/v1/budgets?month=2026-11", headers=headers)
+    assert res.status_code == 200
+    data = res.json()
+
+    budgets_by_name = {item["category_name"]: item for item in data["budgets"]}
+    assert budgets_by_name["Entertainment"]["alert_message"] is None
+    assert budgets_by_name["Groceries"]["alert_message"] is not None
+    assert budgets_by_name["Utilities"]["alert_message"] is not None
+
+    alerts = data["alerts"]
+    assert len(alerts) == 2
+    assert alerts[0]["category_name"] == "Utilities"
+    assert alerts[0]["alert_level"] == "exceeded"
+    assert "60 RON over" in alerts[0]["message"]
+    assert alerts[1]["category_name"] == "Groceries"
+    assert alerts[1]["alert_level"] == "warning_80"
+    assert "80 RON left" in alerts[1]["message"]
