@@ -3,9 +3,10 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
-from app.models.enums import BadgeCriteria, CategoryType
+from app.models.enums import BadgeCriteria, CategoryType, UserRole
 from app.models.finance import Category
 from app.models.gamification import Badge
+from app.models.user import User
 
 DEFAULT_GLOBAL_CATEGORIES: tuple[tuple[str, CategoryType], ...] = (
     # Income
@@ -83,6 +84,21 @@ DEFAULT_BADGES: tuple[tuple[str, str, str, BadgeCriteria, int], ...] = (
     ),
 )
 
+DEFAULT_USERS: tuple[tuple[str, str, str, UserRole], ...] = (
+    (
+        "admin@balanceup.app",
+        "$2b$12$8pG4aSWNTOXUgRlrB5Fgi.cxRyx7NJzfo1M9bCywMPKFlZaannerC",
+        "BalanceUp Admin",
+        UserRole.ADMIN,
+    ),
+    (
+        "moderator@balanceup.app",
+        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        "BalanceUp Moderator",
+        UserRole.MODERATOR,
+    ),
+)
+
 
 def seed_default_categories(db: Session) -> int:
     """Insert default global categories idempotently and return the count added."""
@@ -128,15 +144,39 @@ def seed_default_badges(db: Session) -> int:
     return len(inserted_ids)
 
 
+def seed_default_users(db: Session) -> int:
+    """Insert default local test admin and moderator accounts idempotently."""
+    rows = [
+        {
+            "email": email,
+            "password_hash": password_hash,
+            "display_name": display_name,
+            "role": role,
+            "is_active": True,
+        }
+        for email, password_hash, display_name, role in DEFAULT_USERS
+    ]
+    stmt = (
+        pg_insert(User)
+        .values(rows)
+        .on_conflict_do_nothing(index_elements=[func.lower(User.email)])
+        .returning(User.id)
+    )
+    inserted_ids = db.scalars(stmt).all()
+    db.flush()
+    return len(inserted_ids)
+
+
 def main() -> None:
-    """Seed default global categories and badges into the configured database."""
+    """Seed default global categories, badges, and test accounts into the configured database."""
     with SessionLocal() as db:
         inserted_categories = seed_default_categories(db)
         inserted_badges = seed_default_badges(db)
+        inserted_users = seed_default_users(db)
         db.commit()
     print(
-        f"Seeded {inserted_categories} default global categories "
-        f"and {inserted_badges} default badges."
+        f"Seeded {inserted_categories} default global categories, "
+        f"{inserted_badges} default badges, and {inserted_users} default users."
     )
 
 
