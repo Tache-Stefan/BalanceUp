@@ -24,6 +24,18 @@ def ensure_schema() -> None:
                 "ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()"
             )
         )
+        session.execute(
+            text(
+                "ALTER TABLE articles "
+                "ADD COLUMN IF NOT EXISTS topic VARCHAR(50) NOT NULL DEFAULT 'Basics'"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE articles "
+                "ADD COLUMN IF NOT EXISTS reading_time_minutes SMALLINT NOT NULL DEFAULT 3"
+            )
+        )
         seed_default_categories(session)
         seed_default_badges(session)
         session.commit()

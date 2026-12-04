@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 
 import { ProtectedRoute } from "./components/auth/ProtectedRoute";
+import { ArticlesPage } from "./pages/ArticlesPage";
 import { BudgetsPage } from "./pages/BudgetsPage";
 import { ChallengesPage } from "./pages/ChallengesPage";
 import { HomePage } from "./pages/HomePage";
@@ -18,6 +19,7 @@ export function AppRoutes() {
         <Route path="/transactions" element={<TransactionsPage />} />
         <Route path="/budgets" element={<BudgetsPage />} />
         <Route path="/challenges" element={<ChallengesPage />} />
+        <Route path="/articles" element={<ArticlesPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

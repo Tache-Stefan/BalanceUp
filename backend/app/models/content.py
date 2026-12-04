@@ -8,6 +8,7 @@ from sqlalchemy import (
     ForeignKey,
     Identity,
     Index,
+    SmallInteger,
     String,
     Text,
     text,
@@ -26,6 +27,7 @@ class Article(Base):
 
     __tablename__ = "articles"
     __table_args__ = (
+        CheckConstraint("reading_time_minutes > 0", name="reading_time_positive"),
         CheckConstraint(
             "status <> 'published' OR published_at IS NOT NULL",
             name="published",
@@ -40,6 +42,16 @@ class Article(Base):
         nullable=False,
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
+    topic: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        server_default=text("'Basics'"),
+    )
+    reading_time_minutes: Mapped[int] = mapped_column(
+        SmallInteger,
+        nullable=False,
+        server_default=text("3"),
+    )
     content: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[ArticleStatus] = mapped_column(
         pg_enum(ArticleStatus, "article_status"),
