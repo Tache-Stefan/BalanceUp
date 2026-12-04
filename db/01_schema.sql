@@ -371,6 +371,8 @@ CREATE TABLE articles (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     author_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
     title VARCHAR(200) NOT NULL,
+    topic VARCHAR(50) NOT NULL DEFAULT 'Basics',
+    reading_time_minutes SMALLINT NOT NULL DEFAULT 3 CHECK (reading_time_minutes > 0),
     content TEXT NOT NULL,
     status article_status NOT NULL DEFAULT 'draft',
     published_at TIMESTAMPTZ,
