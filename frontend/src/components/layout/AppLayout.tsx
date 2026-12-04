@@ -16,7 +16,7 @@ export interface AppLayoutProps {
 function formatRoleLabel(role: UserRole): string {
   switch (role) {
     case "admin":
-      return "Admin";
+      return "Platform Administrator";
     case "moderator":
       return "Financial Advisor";
     default:
@@ -149,6 +149,25 @@ function ArticlesIcon() {
   );
 }
 
+function ControlCenterIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
 function SignOutIcon() {
   return (
     <svg
@@ -182,7 +201,9 @@ export function AppLayout({ title, subtitle, headerActions, children }: AppLayou
             </span>
             <div className="app-brand__text">
               <h1 className="app-brand__title">BalanceUp</h1>
-              <p className="app-brand__subtitle">Student budgeting</p>
+              <p className="app-brand__subtitle">
+                {user?.role === "admin" ? "Administration" : "Student budgeting"}
+              </p>
             </div>
           </div>
 
@@ -207,6 +228,18 @@ export function AppLayout({ title, subtitle, headerActions, children }: AppLayou
           </section>
 
           <nav className="app-sidebar__nav" aria-label="Main navigation">
+            {user?.role === "admin" && (
+              <NavLink
+                to="/admin"
+                className={({ isActive }) =>
+                  `app-sidebar__nav-item${isActive ? " app-sidebar__nav-item--active" : ""}`
+                }
+              >
+                <ControlCenterIcon />
+                <span>Control Center</span>
+              </NavLink>
+            )}
+
             <NavLink
               to="/"
               end
