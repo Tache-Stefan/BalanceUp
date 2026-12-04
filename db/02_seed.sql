@@ -23,4 +23,64 @@ VALUES
     (NULL, 'Other Expense', 'expense', TRUE)
 ON CONFLICT (LOWER(name), type) WHERE user_id IS NULL DO NOTHING;
 
+INSERT INTO badges (name, description, icon, criteria_type, criteria_value, is_active)
+VALUES
+    (
+        'Novice Saver',
+        'Unlocked by reaching the 100 Points milestone through completed challenges and healthy budgeting.',
+        'piggy-bank',
+        'points',
+        100,
+        TRUE
+    ),
+    (
+        'Budget Master',
+        'Unlocked by reaching the 300 Points Silver Saver milestone through consistent budgeting.',
+        'award',
+        'points',
+        300,
+        TRUE
+    ),
+    (
+        'Financial Guru',
+        'Unlocked by reaching the 600 Points Gold milestone through sustained financial discipline.',
+        'trophy',
+        'points',
+        600,
+        TRUE
+    ),
+    (
+        '7-Day Streak',
+        'Maintain an active financial tracking streak for 7 consecutive days.',
+        'flame',
+        'streak_days',
+        7,
+        TRUE
+    ),
+    (
+        '30-Day Streak',
+        'Maintain an active financial tracking streak for 30 consecutive days.',
+        'fire',
+        'streak_days',
+        30,
+        TRUE
+    ),
+    (
+        'First Quest Complete',
+        'Complete your first spending challenge.',
+        'check-circle',
+        'challenges_completed',
+        1,
+        TRUE
+    ),
+    (
+        'Challenge Champion',
+        'Complete 5 spending challenges to build lasting money habits.',
+        'medal',
+        'challenges_completed',
+        5,
+        TRUE
+    )
+ON CONFLICT (name) DO NOTHING;
+
 COMMIT;

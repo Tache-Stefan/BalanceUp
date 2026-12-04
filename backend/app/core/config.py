@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     STRIPE_SECRET_KEY: str = ""
     STRIPE_WEBHOOK_SECRET: str = ""
 
+    ENABLE_MONTHLY_EVALUATION_CRON: bool = True
+    MONTHLY_EVALUATION_INTERVAL_SECONDS: int = 3600
+
     model_config = SettingsConfigDict(
         env_file=(ROOT_ENV_FILE, ".env"),
         env_file_encoding="utf-8",
