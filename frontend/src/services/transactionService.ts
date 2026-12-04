@@ -2,6 +2,9 @@ import type {
   CategoryItem,
   CategoryType,
   CreateTransactionPayload,
+  CsvImportConfirmRequest,
+  CsvImportConfirmResponse,
+  CsvImportPreviewResponse,
   TransactionItem,
   TransactionListParams,
   UpdateTransactionPayload,
@@ -82,5 +85,27 @@ export function deleteTransaction(transactionId: number): Promise<void> {
   return apiRequest<void>(`${TRANSACTIONS_PREFIX}/${transactionId}`, {
     method: "DELETE",
     auth: true,
+  });
+}
+
+export function previewCsvImport(file: File): Promise<CsvImportPreviewResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return apiRequest<CsvImportPreviewResponse>(`${TRANSACTIONS_PREFIX}/import/preview`, {
+    method: "POST",
+    auth: true,
+    body: formData,
+  });
+}
+
+export function confirmCsvImport(
+  payload: CsvImportConfirmRequest,
+): Promise<CsvImportConfirmResponse> {
+  return apiRequest<CsvImportConfirmResponse>(`${TRANSACTIONS_PREFIX}/import/confirm`, {
+    method: "POST",
+    auth: true,
+    headers: buildTimezoneHeaders(),
+    body: payload,
   });
 }
