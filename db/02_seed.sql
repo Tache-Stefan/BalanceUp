@@ -83,4 +83,22 @@ VALUES
     )
 ON CONFLICT (name) DO NOTHING;
 
+INSERT INTO users (email, password_hash, display_name, role, is_active)
+VALUES
+    (
+        'admin@balanceup.app',
+        '$2b$12$8pG4aSWNTOXUgRlrB5Fgi.cxRyx7NJzfo1M9bCywMPKFlZaannerC',
+        'BalanceUp Admin',
+        'admin',
+        TRUE
+    ),
+    (
+        'moderator@balanceup.app',
+        '$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC',
+        'BalanceUp Moderator',
+        'moderator',
+        TRUE
+    )
+ON CONFLICT (LOWER(email)) DO NOTHING;
+
 COMMIT;

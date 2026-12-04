@@ -39,6 +39,21 @@
    docker compose down -v
    ```
 
+## Default Test Accounts (Local Development)
+
+The database seed ([`db/02_seed.sql`](db/02_seed.sql), [`backend/app/core/seed.py`](backend/app/core/seed.py), and Alembic migration [`20261204_1400-e6a1c3d4f5b6_seed_default_users.py`](backend/alembic/versions/20261204_1400-e6a1c3d4f5b6_seed_default_users.py)) provisions two local testing accounts:
+
+| Role | Display Name | Email | Password |
+| :--- | :--- | :--- | :--- |
+| `admin` | BalanceUp Admin | `admin@balanceup.app` | `Admin123!` |
+| `moderator` | BalanceUp Moderator | `moderator@balanceup.app` | `Moderator123!` |
+
+If you already have an existing database volume and want to ensure these accounts are present without wiping data, run:
+
+```bash
+docker compose exec backend python -m app.core.seed
+```
+
 ## Backend Local Tooling (`uv`)
 
 Run commands inside `backend/`:
