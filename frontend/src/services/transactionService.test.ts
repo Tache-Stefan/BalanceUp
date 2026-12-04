@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clearToken, setToken } from "../utils/tokenStorage";
 import {
+  confirmCsvImport,
   createTransaction,
   deleteTransaction,
   getCategories,
   listTransactions,
+  previewCsvImport,
   updateTransaction,
 } from "./transactionService";
 
@@ -155,6 +157,80 @@ describe("transactionService", () => {
       expect.objectContaining({
         method: "DELETE",
         headers: expect.objectContaining({ Authorization: "Bearer jwt-token-xyz" }),
+      }),
+    );
+  });
+
+  it("uploads a CSV file as FormData for import preview without JSON Content-Type", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          filename: "revolut.csv",
+          source_format: "revolut",
+          currency: "RON",
+          total_rows_read: 1,
+          valid_count: 1,
+          duplicate_count: 0,
+          error_count: 0,
+          skipped_non_ron_count: 0,
+          skipped_non_completed_count: 0,
+          rows: [],
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const file = new File(["Type,Amount\nCard Payment,-10.00\n"], "revolut.csv", {
+      type: "text/csv",
+    });
+    const res = await previewCsvImport(file);
+
+    expect(res.filename).toBe("revolut.csv");
+    const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(calledUrl).toMatch(/\/api\/v1\/transactions\/import\/preview$/);
+    expect(calledInit.method).toBe("POST");
+    expect(calledInit.body).toBeInstanceOf(FormData);
+    expect((calledInit.body as FormData).get("file")).toBe(file);
+    const headers = calledInit.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer jwt-token-xyz");
+    expect(headers["Content-Type"]).toBeUndefined();
+  });
+
+  it("confirms reviewed CSV rows with Bearer token and JSON body", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 201,
+      text: async () =>
+        JSON.stringify({
+          imported_count: 1,
+          skipped_duplicate_count: 0,
+          transactions: [],
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await confirmCsvImport({
+      rows: [
+        {
+          category_id: 1,
+          amount: "25.72",
+          transaction_date: "2026-11-08",
+          description: "Lidl",
+          external_reference_id: "rev:abc123",
+          allow_duplicate: false,
+        },
+      ],
+    });
+
+    expect(res.imported_count).toBe(1);
+    const [calledUrl, calledInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(calledUrl).toMatch(/\/api\/v1\/transactions\/import\/confirm$/);
+    expect(calledInit.method).toBe("POST");
+    expect(calledInit.headers).toEqual(
+      expect.objectContaining({
+        Authorization: "Bearer jwt-token-xyz",
+        "Content-Type": "application/json",
       }),
     );
   });

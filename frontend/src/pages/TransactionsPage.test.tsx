@@ -296,4 +296,181 @@ describe("TransactionsPage", () => {
     expect(await screen.findByText("Expense #11")).toBeInTheDocument();
     expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
   });
+
+  it("previews an uploaded CSV, confirms import, reloads transactions, and refreshes user streak", async () => {
+    let items = [...sampleTransactions];
+
+    const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes("/api/v1/categories")) {
+        return { ok: true, status: 200, text: async () => JSON.stringify(sampleCategories) };
+      }
+      if (init?.method === "POST" && url.endsWith("/api/v1/transactions/import/preview")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              filename: "revolut.csv",
+              source_format: "revolut",
+              currency: "RON",
+              total_rows_read: 2,
+              valid_count: 1,
+              duplicate_count: 1,
+              error_count: 0,
+              skipped_non_ron_count: 0,
+              skipped_non_completed_count: 0,
+              rows: [
+                {
+                  row_number: 2,
+                  revolut_type: "Card Payment",
+                  transaction_date: "2026-11-09",
+                  type: "expense",
+                  amount: "33.40",
+                  fee: "0.00",
+                  currency: "RON",
+                  description: "Carrefour Express",
+                  suggested_category_id: 1,
+                  suggested_category_name: "Groceries",
+                  external_reference_id: "rev:carrefour1",
+                  is_duplicate: false,
+                  duplicate_reason: null,
+                  errors: [],
+                },
+                {
+                  row_number: 3,
+                  revolut_type: "Card Payment",
+                  transaction_date: "2026-11-08",
+                  type: "expense",
+                  amount: "142.50",
+                  fee: "0.00",
+                  currency: "RON",
+                  description: "Grocery shopping - Lidl",
+                  suggested_category_id: 1,
+                  suggested_category_name: "Groceries",
+                  external_reference_id: "rev:lidl1",
+                  is_duplicate: true,
+                  duplicate_reason: "existing_transaction",
+                  errors: [],
+                },
+              ],
+            }),
+        };
+      }
+      if (init?.method === "POST" && url.endsWith("/api/v1/transactions/import/confirm")) {
+        const imported: TransactionItem = {
+          id: 301,
+          user_id: 1,
+          category_id: 1,
+          category: { id: 1, name: "Groceries", type: "expense" },
+          amount: "33.40",
+          transaction_date: "2026-11-09",
+          description: "Carrefour Express",
+          imported_from_csv: true,
+          external_reference_id: "rev:carrefour1",
+          created_at: "2026-11-09T12:00:00Z",
+          updated_at: "2026-11-09T12:00:00Z",
+        };
+        items = [imported, ...items];
+        return {
+          ok: true,
+          status: 201,
+          text: async () =>
+            JSON.stringify({
+              imported_count: 1,
+              skipped_duplicate_count: 0,
+              transactions: [imported],
+            }),
+        };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify(items) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { refreshUser } = renderTransactionsPage();
+
+    expect(await screen.findByText("Grocery shopping - Lidl")).toBeInTheDocument();
+
+    const fileInput = screen.getByLabelText("Upload CSV bank statement");
+    const csvFile = new File(["Type,Started Date\n"], "revolut.csv", { type: "text/csv" });
+    fireEvent.change(fileInput, { target: { files: [csvFile] } });
+
+    expect(await screen.findByRole("heading", { name: "Review CSV Import" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Import 1 Transaction" }));
+
+    expect(await screen.findByText("Carrefour Express")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      'Imported 1 transaction from "revolut.csv".',
+    );
+    await waitFor(() => {
+      expect(refreshUser).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("shows an error alert when CSV preview fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+        if (url.includes("/api/v1/categories")) {
+          return { ok: true, status: 200, text: async () => JSON.stringify(sampleCategories) };
+        }
+        if (init?.method === "POST" && url.endsWith("/api/v1/transactions/import/preview")) {
+          return {
+            ok: false,
+            status: 400,
+            text: async () =>
+              JSON.stringify({
+                detail: "Unsupported CSV format. Expected a Revolut export.",
+              }),
+          };
+        }
+        return { ok: true, status: 200, text: async () => JSON.stringify(sampleTransactions) };
+      }),
+    );
+
+    renderTransactionsPage();
+
+    expect(await screen.findByText("Grocery shopping - Lidl")).toBeInTheDocument();
+
+    const fileInput = screen.getByLabelText("Upload CSV bank statement");
+    const csvFile = new File(["Date,Value\n2026-01-01,10\n"], "bad.csv", { type: "text/csv" });
+    fireEvent.change(fileInput, { target: { files: [csvFile] } });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unsupported CSV format. Expected a Revolut export.",
+    );
+  });
+
+  it("filters transactions by a specific selected month", async () => {
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (url.includes("/api/v1/categories")) {
+        return { ok: true, status: 200, text: async () => JSON.stringify(sampleCategories) };
+      }
+      return { ok: true, status: 200, text: async () => JSON.stringify(sampleTransactions) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderTransactionsPage();
+
+    expect(await screen.findByText("Grocery shopping - Lidl")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Date range"), {
+      target: { value: "specific_month" },
+    });
+
+    const monthInput = screen.getByLabelText("Month");
+    expect(monthInput).toBeInTheDocument();
+
+    fireEvent.change(monthInput, { target: { value: "2024-02" } });
+
+    await waitFor(() => {
+      const txCalls = fetchMock.mock.calls
+        .map(([url]) => String(url))
+        .filter((url) => url.includes("/api/v1/transactions"));
+      expect(
+        txCalls.some(
+          (url) => url.includes("start_date=2024-02-01") && url.includes("end_date=2024-02-29"),
+        ),
+      ).toBe(true);
+    });
+  });
 });

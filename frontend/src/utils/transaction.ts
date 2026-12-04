@@ -19,6 +19,10 @@ export function getTodayDateString(referenceDate: Date = new Date()): string {
   return formatIsoDate(referenceDate);
 }
 
+export function getCurrentMonthValue(referenceDate: Date = new Date()): string {
+  return `${referenceDate.getFullYear()}-${padTwo(referenceDate.getMonth() + 1)}`;
+}
+
 export function formatTransactionDate(isoDate: string): string {
   const parts = isoDate.split("-").map(Number);
   if (parts.length !== 3 || parts.some((part) => !Number.isFinite(part))) {
@@ -47,6 +51,7 @@ export function formatSignedAmountRon(value: string | number, type: CategoryType
 export function getDateRangeBounds(
   preset: DateRangePreset,
   referenceDate: Date = new Date(),
+  selectedMonth?: string,
 ): { startDate?: string; endDate?: string } {
   const year = referenceDate.getFullYear();
   const month = referenceDate.getMonth();
@@ -60,6 +65,21 @@ export function getDateRangeBounds(
     case "last_month": {
       const start = new Date(year, month - 1, 1);
       const end = new Date(year, month, 0);
+      return { startDate: formatIsoDate(start), endDate: formatIsoDate(end) };
+    }
+    case "specific_month": {
+      const match = selectedMonth?.match(/^(\d{4})-(\d{2})$/);
+      if (match) {
+        const parsedYear = Number(match[1]);
+        const parsedMonth = Number(match[2]);
+        if (parsedMonth >= 1 && parsedMonth <= 12) {
+          const start = new Date(parsedYear, parsedMonth - 1, 1);
+          const end = new Date(parsedYear, parsedMonth, 0);
+          return { startDate: formatIsoDate(start), endDate: formatIsoDate(end) };
+        }
+      }
+      const start = new Date(year, month, 1);
+      const end = new Date(year, month + 1, 0);
       return { startDate: formatIsoDate(start), endDate: formatIsoDate(end) };
     }
     case "last_30_days": {
@@ -88,6 +108,7 @@ export function getDateRangeOptionLabels(
   return {
     this_month: `This Month (${monthFmt.format(thisMonthDate)})`,
     last_month: `Last Month (${monthFmt.format(lastMonthDate)})`,
+    specific_month: "Specific Month...",
     last_30_days: "Last 30 Days",
     this_year: `This Year (${referenceDate.getFullYear()})`,
     all_time: "All Time",

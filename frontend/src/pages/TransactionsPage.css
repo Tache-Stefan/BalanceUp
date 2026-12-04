@@ -124,6 +124,13 @@
   color: #1b4332;
 }
 
+.csv-dropzone__error {
+  margin: 0.45rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #b91c1c;
+}
+
 .csv-dropzone__toggle {
   width: 32px;
   height: 32px;
@@ -151,6 +158,12 @@
   gap: 0.85rem;
   margin-bottom: 1.25rem;
   align-items: end;
+}
+
+.tx-filters--with-month {
+  grid-template-columns:
+    minmax(200px, 1.5fr) minmax(92px, 0.65fr) minmax(135px, 0.95fr) minmax(160px, 1.1fr)
+    minmax(150px, 1fr) minmax(130px, 0.9fr);
 }
 
 .tx-filter-group {

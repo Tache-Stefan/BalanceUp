@@ -1,19 +1,24 @@
 import { type ChangeEvent, type DragEvent, useEffect, useMemo, useRef, useState } from "react";
 
 import { AppLayout } from "../components/layout/AppLayout";
+import { CsvImportModal } from "../components/transactions/CsvImportModal";
 import { TransactionModal } from "../components/transactions/TransactionModal";
 import { useAuth } from "../hooks/useAuth";
 import {
+  confirmCsvImport,
   createTransaction,
   deleteTransaction,
   getCategories,
   listTransactions,
+  previewCsvImport,
   updateTransaction,
 } from "../services/transactionService";
 import type {
   CategoryItem,
   CategoryType,
   CreateTransactionPayload,
+  CsvImportConfirmRequest,
+  CsvImportPreviewResponse,
   DateRangePreset,
   TransactionItem,
   TransactionSortOption,
@@ -22,6 +27,7 @@ import {
   formatSignedAmountRon,
   formatTransactionDate,
   getCategoryPillTone,
+  getCurrentMonthValue,
   getDateRangeBounds,
   getDateRangeOptionLabels,
   isNumericSearchQuery,
@@ -31,6 +37,7 @@ import {
 import "./TransactionsPage.css";
 
 const PAGE_SIZE = 10;
+const MAX_CSV_FILE_SIZE_BYTES = 5 * 1024 * 1024;
 
 function ImportCsvIcon() {
   return (
@@ -183,6 +190,7 @@ export function TransactionsPage() {
   const [typeFilter, setTypeFilter] = useState<"all" | CategoryType>("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<DateRangePreset>("this_month");
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthValue());
   const [sortBy, setSortBy] = useState<TransactionSortOption>("newest");
   const [currentPage, setCurrentPage] = useState<number>(1);
 
@@ -194,11 +202,17 @@ export function TransactionsPage() {
 
   const [isCsvBannerExpanded, setIsCsvBannerExpanded] = useState<boolean>(true);
   const [isDragOver, setIsDragOver] = useState<boolean>(false);
+  const [isCsvPreviewLoading, setIsCsvPreviewLoading] = useState<boolean>(false);
+  const [csvPreview, setCsvPreview] = useState<CsvImportPreviewResponse | null>(null);
   const [csvNotice, setCsvNotice] = useState<string | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const dateRangeLabels = useMemo(() => getDateRangeOptionLabels(), []);
-  const { startDate, endDate } = useMemo(() => getDateRangeBounds(dateRange), [dateRange]);
+  const { startDate, endDate } = useMemo(
+    () => getDateRangeBounds(dateRange, undefined, selectedMonth),
+    [dateRange, selectedMonth],
+  );
 
   const filterCategories = useMemo(() => {
     if (typeFilter === "all") {
@@ -346,28 +360,80 @@ export function TransactionsPage() {
     }
   };
 
-  const handleCsvFileSelected = (file: File | null | undefined) => {
-    if (!file) {
+  const handleCsvFileSelected = async (file: File | null | undefined) => {
+    if (!file || isCsvPreviewLoading) {
       return;
     }
     if (!file.name.toLowerCase().endsWith(".csv")) {
-      setCsvNotice("Please select a valid .csv bank statement file.");
+      setCsvNotice(null);
+      setCsvError("Please select a valid .csv bank statement file.");
       return;
     }
-    setCsvNotice(
-      `Selected "${file.name}". CSV parsing & duplicate preview will be enabled once the CSV import API is connected.`,
-    );
+    if (file.size > MAX_CSV_FILE_SIZE_BYTES) {
+      setCsvNotice(null);
+      setCsvError("CSV file exceeds the maximum allowed size of 5 MB.");
+      return;
+    }
+
+    setCsvError(null);
+    setCsvNotice(`Parsing "${file.name}"...`);
+    setIsCsvPreviewLoading(true);
+    try {
+      const [preview] = await Promise.all([
+        previewCsvImport(file),
+        categories.length === 0
+          ? getCategories()
+              .then((res) => setCategories(res))
+              .catch(() => {})
+          : Promise.resolve(),
+      ]);
+      setCsvPreview(preview);
+      setCsvNotice(null);
+    } catch (error: unknown) {
+      setCsvNotice(null);
+      setCsvError(
+        error instanceof Error ? error.message : "Failed to parse CSV file. Please try again.",
+      );
+    } finally {
+      setIsCsvPreviewLoading(false);
+    }
+  };
+
+  const handleConfirmCsvImport = async (payload: CsvImportConfirmRequest) => {
+    const filename = csvPreview?.filename ?? "CSV file";
+    const result = await confirmCsvImport(payload);
+    setCsvPreview(null);
+    setCsvError(null);
+
+    const skippedSuffix =
+      result.skipped_duplicate_count > 0
+        ? ` (${result.skipped_duplicate_count} ${
+            result.skipped_duplicate_count === 1 ? "duplicate" : "duplicates"
+          } skipped)`
+        : "";
+
+    if (result.imported_count > 0) {
+      setCsvNotice(
+        `Imported ${result.imported_count} ${
+          result.imported_count === 1 ? "transaction" : "transactions"
+        } from "${filename}"${skippedSuffix}.`,
+      );
+      triggerReload();
+      void refreshUser();
+    } else {
+      setCsvNotice(`No new transactions imported from "${filename}"${skippedSuffix}.`);
+    }
   };
 
   const handleFileInputChange = (event: ChangeEvent<HTMLInputElement>) => {
-    handleCsvFileSelected(event.target.files?.[0]);
+    void handleCsvFileSelected(event.target.files?.[0]);
     event.target.value = "";
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     setIsDragOver(false);
-    handleCsvFileSelected(event.dataTransfer.files?.[0]);
+    void handleCsvFileSelected(event.dataTransfer.files?.[0]);
   };
 
   const headerActions = (
@@ -375,13 +441,14 @@ export function TransactionsPage() {
       <button
         type="button"
         className="tx-header-btn tx-header-btn--secondary"
+        disabled={isCsvPreviewLoading}
         onClick={() => {
           setIsCsvBannerExpanded(true);
           fileInputRef.current?.click();
         }}
       >
         <ImportCsvIcon />
-        <span>Import CSV</span>
+        <span>{isCsvPreviewLoading ? "Parsing CSV..." : "Import CSV"}</span>
       </button>
       <button
         type="button"
@@ -433,6 +500,7 @@ export function TransactionsPage() {
               <button
                 type="button"
                 className="csv-dropzone__browse"
+                disabled={isCsvPreviewLoading}
                 onClick={() => fileInputRef.current?.click()}
               >
                 browse files
@@ -440,13 +508,18 @@ export function TransactionsPage() {
             </p>
             {isCsvBannerExpanded && (
               <p className="csv-dropzone__subtitle">
-                Supported formats: standard bank CSV exports. Duplicate transactions are
-                automatically detected.
+                Supported format: Revolut bank statement CSV exports (RON). Duplicate transactions
+                are automatically detected.
               </p>
             )}
             {csvNotice && (
               <p className="csv-dropzone__notice" role="status">
                 {csvNotice}
+              </p>
+            )}
+            {csvError && (
+              <p className="csv-dropzone__error" role="alert">
+                {csvError}
               </p>
             )}
           </div>
@@ -463,7 +536,10 @@ export function TransactionsPage() {
         </button>
       </section>
 
-      <section className="tx-filters" aria-label="Filter transactions">
+      <section
+        className={`tx-filters${dateRange === "specific_month" ? " tx-filters--with-month" : ""}`}
+        aria-label="Filter transactions"
+      >
         <div className="tx-filter-group tx-filter-group--search">
           <label htmlFor="tx-filter-search">Search transactions</label>
           <div className="tx-input-icon-wrap">
@@ -532,12 +608,30 @@ export function TransactionsPage() {
             >
               <option value="this_month">{dateRangeLabels.this_month}</option>
               <option value="last_month">{dateRangeLabels.last_month}</option>
+              <option value="specific_month">{dateRangeLabels.specific_month}</option>
               <option value="last_30_days">{dateRangeLabels.last_30_days}</option>
               <option value="this_year">{dateRangeLabels.this_year}</option>
               <option value="all_time">{dateRangeLabels.all_time}</option>
             </select>
           </div>
         </div>
+
+        {dateRange === "specific_month" && (
+          <div className="tx-filter-group tx-filter-group--month">
+            <label htmlFor="tx-filter-month">Month</label>
+            <input
+              id="tx-filter-month"
+              type="month"
+              value={selectedMonth}
+              onChange={(event) => {
+                if (event.target.value) {
+                  setSelectedMonth(event.target.value);
+                  setCurrentPage(1);
+                }
+              }}
+            />
+          </div>
+        )}
 
         <div className="tx-filter-group">
           <label htmlFor="tx-filter-sort">Sort</label>
@@ -723,6 +817,16 @@ export function TransactionsPage() {
           </>
         )}
       </section>
+
+      {csvPreview && (
+        <CsvImportModal
+          key={`${csvPreview.filename}-${csvPreview.total_rows_read}`}
+          preview={csvPreview}
+          categories={categories}
+          onClose={() => setCsvPreview(null)}
+          onConfirm={handleConfirmCsvImport}
+        />
+      )}
 
       {isModalOpen && (
         <TransactionModal
