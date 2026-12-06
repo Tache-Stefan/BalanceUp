@@ -19,6 +19,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -107,8 +108,11 @@ class ModeratorProfile(Base):
         primary_key=True,
     )
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)
+    headline: Mapped[str | None] = mapped_column(String(160), nullable=True)
     specialization: Mapped[str | None] = mapped_column(String(150), nullable=True)
     experience_years: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    education: Mapped[str | None] = mapped_column(Text, nullable=True)
+    methodology: Mapped[str | None] = mapped_column(Text, nullable=True)
     accreditation_details: Mapped[str] = mapped_column(Text, nullable=False)
     verification_status: Mapped[VerificationStatus] = mapped_column(
         pg_enum(VerificationStatus, "verification_status"),
@@ -123,6 +127,21 @@ class ModeratorProfile(Base):
     verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
+    )
+    plan_title: Mapped[str] = mapped_column(
+        String(160),
+        nullable=False,
+        server_default=text("'Personalized Saving Plan'"),
+    )
+    plan_highlights: Mapped[list[str]] = mapped_column(
+        JSONB,
+        nullable=False,
+        server_default=text("'[]'::jsonb"),
+    )
+    is_listed: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        server_default=text("true"),
     )
     consultation_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
     consultation_duration_min: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)

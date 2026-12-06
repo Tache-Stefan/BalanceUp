@@ -1,0 +1,248 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AuthContext, type AuthContextValue } from "../context/authContext";
+import * as advisorService from "../services/advisorService";
+import type {
+  AdvisorCatalogItem,
+  AdvisorMarketplaceResponse,
+  AdvisorReviewItem,
+  ModeratorAdvisorDashboardResponse,
+} from "../types/advisor";
+import type { AuthUser } from "../types/auth";
+import { AdvisorsPage } from "./AdvisorsPage";
+
+vi.mock("../services/advisorService");
+
+const SAMPLE_REVIEW: AdvisorReviewItem = {
+  id: 101,
+  advisor_id: 20,
+  advisor_name: "Alex Popescu",
+  plan_title: "3-Month Student Starter Plan",
+  student_id: 5,
+  student_name: "Andrei M.",
+  rating: 5.0,
+  comment: "The 3-Month Starter Plan helped me organize my rent and stop overspending on delivery.",
+  created_at: "2026-12-01T10:00:00Z",
+  advisor_reply: null,
+  advisor_replied_at: null,
+};
+
+const SAMPLE_ADVISOR: AdvisorCatalogItem = {
+  user_id: 20,
+  display_name: "Alex Popescu",
+  headline: "Certified Financial Planner & Budgeting Coach",
+  specialization: "Student Budgeting & Cost Cutting",
+  experience_years: 4,
+  bio: "Specialized in guiding university students through their first years of financial independence.",
+  education: "B.Sc. in Finance & Banking (ASE Bucharest), M.Sc. in Behavioral Economics.",
+  accreditation_details: "Certified Financial Planner (CFP), European Financial Advisor (EFA).",
+  methodology: "Zero-based budgeting systems and habit-tracking frameworks.",
+  plan_title: "3-Month Student Starter Plan",
+  plan_highlights: [
+    "Personalized monthly budget architecture based on your income profile",
+    "Weekly check-in checklist to keep impulse spending under control",
+    "Complete action plan with habit trackers and milestone goals",
+  ],
+  consultation_price: 99,
+  currency: "RON",
+  consultation_duration_min: 45,
+  availability_notes: "Mon-Fri 16:00-20:00 EET",
+  verification_status: "approved",
+  is_verified: true,
+  is_listed: true,
+  average_rating: 4.9,
+  reviews_count: 1,
+  completion_rate: 98,
+  active_mentees_count: 24,
+  completed_plans_count: 18,
+  is_client: false,
+  has_reviewed: false,
+  advisor_contact: null,
+  reviews: [SAMPLE_REVIEW],
+};
+
+const MARKETPLACE_RESPONSE: AdvisorMarketplaceResponse = {
+  advisors: [SAMPLE_ADVISOR],
+  recent_reviews: [SAMPLE_REVIEW],
+};
+
+const MODERATOR_DASHBOARD_RESPONSE: ModeratorAdvisorDashboardResponse = {
+  has_profile: true,
+  profile: {
+    ...SAMPLE_ADVISOR,
+    advisor_contact: "alex@balanceup.app",
+  },
+};
+
+function renderAdvisorsPage(role: AuthUser["role"] = "user") {
+  const user: AuthUser = {
+    id: role === "moderator" ? 20 : 1,
+    email: `${role}@balanceup.app`,
+    display_name: role === "moderator" ? "Alex Popescu" : "Maria",
+    role,
+    is_active: true,
+    current_streak_days: 5,
+    last_activity_date: "2026-12-06",
+    created_at: "2026-11-01T00:00:00Z",
+  };
+
+  const authValue: AuthContextValue = {
+    user,
+    token: "test-token",
+    isAuthenticated: true,
+    isLoading: false,
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+    refreshUser: vi.fn(),
+  };
+
+  return render(
+    <AuthContext.Provider value={authValue}>
+      <MemoryRouter initialEntries={["/advisors"]}>
+        <AdvisorsPage />
+      </MemoryRouter>
+    </AuthContext.Provider>,
+  );
+}
+
+describe("AdvisorsPage", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(advisorService.listAdvisors).mockResolvedValue(MARKETPLACE_RESPONSE);
+    vi.mocked(advisorService.getMyAdvisorDashboard).mockResolvedValue(MODERATOR_DASHBOARD_RESPONSE);
+  });
+
+  it("renders student marketplace, buys mock plan, and submits a review", async () => {
+    vi.mocked(advisorService.purchaseSavingPlanMock).mockResolvedValue({
+      consultation_id: 300,
+      payment_id: 400,
+      advisor_id: 20,
+      plan_title: "3-Month Student Starter Plan",
+      amount: 99,
+      currency: "RON",
+      provider: "mock_stripe",
+      payment_status: "succeeded",
+      consultation_status: "confirmed",
+      advisor_contact: "alex@balanceup.app",
+      message: "Mock payment confirmed!",
+    });
+    vi.mocked(advisorService.submitAdvisorReview).mockResolvedValue({
+      ...SAMPLE_REVIEW,
+      id: 300,
+      student_id: 1,
+      student_name: "Maria",
+      rating: 5.0,
+      comment: "Clear budget structure that helped immediately.",
+    });
+
+    renderAdvisorsPage("user");
+
+    expect(await screen.findByText("Alex Popescu")).toBeInTheDocument();
+    expect(screen.getByText("3-Month Student Starter Plan")).toBeInTheDocument();
+    expect(screen.getByText("99 RON")).toBeInTheDocument();
+    expect(screen.getByText("Recent Student Reviews")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /View Profile & Buy Plan/i }));
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("Background & Education")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Write a Review/i })).toBeDisabled();
+
+    // After purchase, refresh marketplace to show unlocked client state
+    vi.mocked(advisorService.listAdvisors).mockResolvedValueOnce({
+      advisors: [
+        {
+          ...SAMPLE_ADVISOR,
+          is_client: true,
+          advisor_contact: "alex@balanceup.app",
+        },
+      ],
+      recent_reviews: [SAMPLE_REVIEW],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Buy Saving Plan \(99 RON\)/i }));
+
+    await waitFor(() => {
+      expect(advisorService.purchaseSavingPlanMock).toHaveBeenCalledWith(20);
+    });
+    expect(await screen.findByText(/alex@balanceup\.app/i)).toBeInTheDocument();
+
+    const writeReviewButton = screen.getByRole("button", { name: /^Write a Review$/i });
+    expect(writeReviewButton).toBeEnabled();
+    fireEvent.click(writeReviewButton);
+
+    fireEvent.change(screen.getByLabelText("Your feedback"), {
+      target: { value: "Clear budget structure that helped immediately." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Publish Review/i }));
+
+    await waitFor(() => {
+      expect(advisorService.submitAdvisorReview).toHaveBeenCalledWith(20, {
+        rating: 5,
+        comment: "Clear budget structure that helped immediately.",
+      });
+    });
+  });
+
+  it("renders moderator workspace, edits profile, and replies to a review", async () => {
+    vi.mocked(advisorService.updateMyAdvisorProfile).mockResolvedValue({
+      has_profile: true,
+      profile: {
+        ...MODERATOR_DASHBOARD_RESPONSE.profile,
+        plan_title: "Updated Starter Plan",
+        consultation_price: 125,
+      },
+    });
+    vi.mocked(advisorService.replyToAdvisorReview).mockResolvedValue({
+      ...SAMPLE_REVIEW,
+      advisor_reply: "Thank you Andrei! Glad it helped.",
+      advisor_replied_at: "2026-12-06T12:00:00Z",
+    });
+
+    renderAdvisorsPage("moderator");
+
+    expect(await screen.findByText("Your Public Listing & Active Plan")).toBeInTheDocument();
+    expect(screen.getByText("Live & Accepting Students")).toBeInTheDocument();
+    expect(screen.getByText("Active Mentees")).toBeInTheDocument();
+    expect(screen.getByText("Completed Plans")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Edit Profile & Pricing/i }));
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("Edit Advisor Profile & Plan")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Saving Plan Title"), {
+      target: { value: "Updated Starter Plan" },
+    });
+    fireEvent.change(screen.getByLabelText("Plan Pricing"), {
+      target: { value: "125" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
+
+    await waitFor(() => {
+      expect(advisorService.updateMyAdvisorProfile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          plan_title: "Updated Starter Plan",
+          consultation_price: 125,
+          is_listed: true,
+        }),
+      );
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Reply to review/i }));
+    fireEvent.change(screen.getByLabelText("Reply to Andrei M."), {
+      target: { value: "Thank you Andrei! Glad it helped." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Post Reply/i }));
+
+    await waitFor(() => {
+      expect(advisorService.replyToAdvisorReview).toHaveBeenCalledWith(
+        101,
+        "Thank you Andrei! Glad it helped.",
+      );
+    });
+  });
+});

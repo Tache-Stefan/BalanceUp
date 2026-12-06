@@ -36,6 +36,60 @@ def ensure_schema() -> None:
                 "ADD COLUMN IF NOT EXISTS reading_time_minutes SMALLINT NOT NULL DEFAULT 3"
             )
         )
+        session.execute(
+            text("ALTER TABLE moderator_profiles ADD COLUMN IF NOT EXISTS headline VARCHAR(160)")
+        )
+        session.execute(
+            text("ALTER TABLE moderator_profiles ADD COLUMN IF NOT EXISTS education TEXT")
+        )
+        session.execute(
+            text("ALTER TABLE moderator_profiles ADD COLUMN IF NOT EXISTS methodology TEXT")
+        )
+        session.execute(
+            text(
+                "ALTER TABLE moderator_profiles "
+                "ADD COLUMN IF NOT EXISTS plan_title VARCHAR(160) NOT NULL "
+                "DEFAULT 'Personalized Saving Plan'"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE moderator_profiles "
+                "ADD COLUMN IF NOT EXISTS plan_highlights JSONB NOT NULL DEFAULT '[]'::jsonb"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE moderator_profiles "
+                "ADD COLUMN IF NOT EXISTS is_listed BOOLEAN NOT NULL DEFAULT TRUE"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests "
+                "ADD COLUMN IF NOT EXISTS review_rating NUMERIC(2,1)"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests " "ADD COLUMN IF NOT EXISTS review_comment TEXT"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests "
+                "ADD COLUMN IF NOT EXISTS review_created_at TIMESTAMPTZ"
+            )
+        )
+        session.execute(
+            text("ALTER TABLE consultation_requests " "ADD COLUMN IF NOT EXISTS advisor_reply TEXT")
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests "
+                "ADD COLUMN IF NOT EXISTS advisor_replied_at TIMESTAMPTZ"
+            )
+        )
         seed_default_categories(session)
         seed_default_badges(session)
         session.commit()

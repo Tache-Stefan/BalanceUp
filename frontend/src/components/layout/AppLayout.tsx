@@ -149,6 +149,26 @@ function ArticlesIcon() {
   );
 }
 
+function AdvisorsIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="m16 11 2 2 4-4" />
+    </svg>
+  );
+}
+
 function ControlCenterIcon() {
   return (
     <svg
@@ -202,7 +222,11 @@ export function AppLayout({ title, subtitle, headerActions, children }: AppLayou
             <div className="app-brand__text">
               <h1 className="app-brand__title">BalanceUp</h1>
               <p className="app-brand__subtitle">
-                {user?.role === "admin" ? "Administration" : "Student budgeting"}
+                {user?.role === "admin"
+                  ? "Administration"
+                  : user?.role === "moderator"
+                    ? "Moderator workspace"
+                    : "Student budgeting"}
               </p>
             </div>
           </div>
@@ -289,6 +313,16 @@ export function AppLayout({ title, subtitle, headerActions, children }: AppLayou
             >
               <ArticlesIcon />
               <span>Financial Articles</span>
+            </NavLink>
+
+            <NavLink
+              to="/advisors"
+              className={({ isActive }) =>
+                `app-sidebar__nav-item${isActive ? " app-sidebar__nav-item--active" : ""}`
+              }
+            >
+              <AdvisorsIcon />
+              <span>Financial Advisors</span>
             </NavLink>
           </nav>
         </div>
