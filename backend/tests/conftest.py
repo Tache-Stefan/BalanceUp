@@ -90,6 +90,12 @@ def ensure_schema() -> None:
                 "ADD COLUMN IF NOT EXISTS advisor_replied_at TIMESTAMPTZ"
             )
         )
+        session.execute(
+            text(
+                "ALTER TABLE monthly_budgets "
+                "ADD COLUMN IF NOT EXISTS alert_threshold_pct SMALLINT NOT NULL DEFAULT 80"
+            )
+        )
         seed_default_categories(session)
         seed_default_badges(session)
         session.commit()

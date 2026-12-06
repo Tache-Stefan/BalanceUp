@@ -36,6 +36,14 @@ class BudgetUpsertRequest(BaseModel):
     category_id: int = Field(..., gt=0)
     month: date | None = None
     limit_amount: Decimal = Field(..., gt=Decimal("0"), max_digits=12, decimal_places=2)
+    alert_threshold_pct: int = Field(default=80, ge=10, le=100)
+
+    @field_validator("alert_threshold_pct")
+    @classmethod
+    def validate_alert_threshold_step(cls, value: int) -> int:
+        if value % 10 != 0:
+            raise ValueError("Alert threshold must be a multiple of 10 between 10% and 100%.")
+        return value
 
     @field_validator("month", mode="before")
     @classmethod
@@ -57,6 +65,7 @@ class BudgetItemResponse(BaseModel):
     category_type: CategoryType
     month: date
     limit_amount: Decimal
+    alert_threshold_pct: int = 80
     spent_amount: Decimal
     remaining_amount: Decimal
     percentage_used: float
@@ -66,12 +75,13 @@ class BudgetItemResponse(BaseModel):
 
 
 class BudgetConstructiveAlert(BaseModel):
-    """Structured constructive warning emitted when a budget reaches 80% or 100%+."""
+    """Structured constructive warning emitted at the alert threshold or 100%+."""
 
     budget_id: int
     category_id: int
     category_name: str
     alert_level: ActiveBudgetAlertLevel
+    alert_threshold_pct: int = 80
     percentage_used: float
     spent_amount: Decimal
     limit_amount: Decimal

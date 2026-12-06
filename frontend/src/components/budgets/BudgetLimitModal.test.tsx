@@ -72,6 +72,50 @@ describe("BudgetLimitModal", () => {
         category_id: 2,
         month: "2026-11",
         limit_amount: "450.00",
+        alert_threshold_pct: 80,
+      });
+    });
+  });
+
+  it("offers 10% step options from 10% to 100% and submits a custom alert threshold", async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <BudgetLimitModal
+        isOpen
+        month="2026-11"
+        categories={sampleCategories}
+        editingBudget={null}
+        onClose={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    const thresholdSelect = screen.getByLabelText("Alert Threshold (%)") as HTMLSelectElement;
+    expect(thresholdSelect).toHaveValue("80");
+    expect(Array.from(thresholdSelect.options).map((opt) => opt.value)).toEqual([
+      "10",
+      "20",
+      "30",
+      "40",
+      "50",
+      "60",
+      "70",
+      "80",
+      "90",
+      "100",
+    ]);
+
+    fireEvent.change(screen.getByLabelText("Monthly Limit (RON)"), { target: { value: "500" } });
+    fireEvent.change(thresholdSelect, { target: { value: "70" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Budget" }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith({
+        category_id: 1,
+        month: "2026-11",
+        limit_amount: "500.00",
+        alert_threshold_pct: 70,
       });
     });
   });

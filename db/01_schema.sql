@@ -187,6 +187,12 @@ CREATE TABLE monthly_budgets (
     -- Prima zi a lunii
     month DATE NOT NULL,
     limit_amount NUMERIC(12,2) NOT NULL CHECK (limit_amount > 0),
+    alert_threshold_pct SMALLINT NOT NULL DEFAULT 80
+        CHECK (
+            alert_threshold_pct >= 10
+            AND alert_threshold_pct <= 100
+            AND alert_threshold_pct % 10 = 0
+        ),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT ck_budget_month
         CHECK (

@@ -29,7 +29,7 @@ function getAlertBadgeLabel(budget: BudgetItem): string | null {
     return "Limit reached";
   }
   if (budget.alert_level === "warning_80") {
-    return "80% warning";
+    return `${budget.alert_threshold_pct ?? 80}% warning`;
   }
   return null;
 }

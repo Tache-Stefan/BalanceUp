@@ -385,3 +385,79 @@ def test_monthly_budgets_emit_sorted_constructive_alerts(
     assert alerts[1]["category_name"] == "Groceries"
     assert alerts[1]["alert_level"] == "warning_80"
     assert "80 RON left" in alerts[1]["message"]
+
+
+def test_configurable_alert_threshold_pct_triggers_and_clears_alerts(
+    client: TestClient, db_session: Session
+) -> None:
+    user = _create_user(db_session, email="custom-threshold@example.com")
+    headers = _auth_headers(user)
+    groceries = _get_global_category(db_session, "Groceries", CategoryType.EXPENSE)
+
+    db_session.add(
+        Transaction(
+            user_id=user.id,
+            category_id=groceries.id,
+            amount=Decimal("300.00"),
+            transaction_date="2026-11-10",
+            description="Weekly groceries",
+        )
+    )
+    db_session.commit()
+
+    # Invalid thresholds rejected (must be 10..100 in steps of 10)
+    for invalid_pct in (0, 5, 55, 75, 101):
+        bad_res = client.put(
+            "/api/v1/budgets",
+            headers=headers,
+            json={
+                "category_id": groceries.id,
+                "month": "2026-11",
+                "limit_amount": "500.00",
+                "alert_threshold_pct": invalid_pct,
+            },
+        )
+        assert bad_res.status_code == 422
+
+    # 300/500 = 60% with custom threshold 50% -> triggers warning_80 alert
+    low_threshold_res = client.put(
+        "/api/v1/budgets",
+        headers=headers,
+        json={
+            "category_id": groceries.id,
+            "month": "2026-11",
+            "limit_amount": "500.00",
+            "alert_threshold_pct": 50,
+        },
+    )
+    assert low_threshold_res.status_code == 200
+    body = low_threshold_res.json()
+    assert body["alert_threshold_pct"] == 50
+    assert body["alert_level"] == "warning_80"
+    assert body["alert_message"] is not None
+
+    overview_res = client.get("/api/v1/budgets?month=2026-11", headers=headers)
+    assert overview_res.status_code == 200
+    overview = overview_res.json()
+    assert len(overview["alerts"]) == 1
+    assert overview["alerts"][0]["alert_threshold_pct"] == 50
+    assert "50%" in overview["alerts"][0]["title"]
+
+    # Raising threshold to 70% clears the warning because 60% < 70%
+    raised_res = client.put(
+        "/api/v1/budgets",
+        headers=headers,
+        json={
+            "category_id": groceries.id,
+            "month": "2026-11",
+            "limit_amount": "500.00",
+            "alert_threshold_pct": 70,
+        },
+    )
+    assert raised_res.status_code == 200
+    assert raised_res.json()["alert_threshold_pct"] == 70
+    assert raised_res.json()["alert_level"] == "under_80"
+    assert raised_res.json()["alert_message"] is None
+
+    overview_after = client.get("/api/v1/budgets?month=2026-11", headers=headers).json()
+    assert overview_after["alerts"] == []

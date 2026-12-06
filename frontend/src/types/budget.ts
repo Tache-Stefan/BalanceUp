@@ -17,6 +17,7 @@ export interface BudgetConstructiveAlert {
   category_id: number;
   category_name: string;
   alert_level: ActiveBudgetAlertLevel;
+  alert_threshold_pct?: number;
   percentage_used: number;
   spent_amount: string;
   limit_amount: string;
@@ -33,6 +34,7 @@ export interface BudgetItem {
   category_type: CategoryType;
   month: string;
   limit_amount: string;
+  alert_threshold_pct?: number;
   spent_amount: string;
   remaining_amount: string;
   percentage_used: number;
@@ -54,5 +56,6 @@ export interface MonthlyBudgetsOverview {
 export interface UpsertBudgetPayload {
   category_id: number;
   limit_amount: string;
+  alert_threshold_pct?: number;
   month?: string;
 }
