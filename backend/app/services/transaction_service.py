@@ -7,7 +7,11 @@ from app.models.enums import CategoryType
 from app.models.finance import Category, Transaction
 from app.models.user import User
 from app.schemas.transaction import TransactionCreateRequest, TransactionUpdateRequest
-from app.services.gamification_service import record_daily_activity, resolve_activity_date
+from app.services.gamification_service import (
+    evaluate_user_challenges,
+    record_daily_activity,
+    resolve_activity_date,
+)
 
 
 class CategoryNotFoundError(Exception):
@@ -171,6 +175,7 @@ def update_transaction(
         transaction.description = payload.description
 
     transaction.updated_at = datetime.now(UTC)
+    db.flush()
     record_daily_activity(db, user, activity_date=activity_date)
     db.commit()
 
@@ -178,7 +183,11 @@ def update_transaction(
 
 
 def delete_transaction(db: Session, *, user_id: int, transaction_id: int) -> None:
-    """Delete a transaction owned by the user."""
+    """Delete a transaction owned by the user and re-evaluate active/past challenges."""
     transaction = _get_user_transaction(db, transaction_id=transaction_id, user_id=user_id)
     db.delete(transaction)
+    db.flush()
+    user = db.get(User, user_id)
+    if user is not None:
+        evaluate_user_challenges(db, user)
     db.commit()

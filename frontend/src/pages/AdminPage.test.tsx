@@ -151,9 +151,20 @@ describe("AdminPage", () => {
     });
   });
 
-  it("redirects non-admin users away from /admin", () => {
+  it("shows explicit access denied feedback for non-admin users", () => {
     renderAdminPage("user");
-    expect(screen.getByText("Dashboard Redirect")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Access Denied" })).toBeInTheDocument();
+    expect(screen.getByText(/You do not have permission to access/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to Dashboard" })).toHaveAttribute("href", "/");
+    expect(adminService.getAdminStats).not.toHaveBeenCalled();
+  });
+
+  it("shows explicit access denied feedback for moderators as well", () => {
+    renderAdminPage("moderator");
+    expect(screen.getByRole("heading", { name: "Access Denied" })).toBeInTheDocument();
+    expect(screen.getByText(/Financial Advisor \(Moderator\)/i)).toBeInTheDocument();
+    expect(adminService.getAdminStats).not.toHaveBeenCalled();
   });
 
   it("renders KPI stats, user table, categories, and saves gamification rules", async () => {

@@ -55,10 +55,10 @@ def _next_month_start(month_start: date) -> date:
     return date(month_start.year, month_start.month + 1, 1)
 
 
-def _compute_alert_level(percentage_used: float) -> BudgetAlertLevel:
+def _compute_alert_level(percentage_used: float, alert_threshold_pct: int = 80) -> BudgetAlertLevel:
     if percentage_used >= 100.0:
         return "exceeded"
-    if percentage_used >= 80.0:
+    if percentage_used >= float(alert_threshold_pct):
         return "warning_80"
     return "under_80"
 
@@ -102,13 +102,17 @@ def build_constructive_alert_text(
     percentage_used: float,
     limit_amount: Decimal,
     remaining_amount: Decimal,
+    alert_threshold_pct: int = 80,
 ) -> tuple[str, str] | None:
-    """Return a constructive (title, message) pair for >=80% or >=100% budget consumption."""
+    """Return a constructive (title, message) pair for >=threshold or >=100% budget consumption."""
     if alert_level == "under_80":
         return None
 
     if alert_level == "warning_80":
-        title = f"{category_name} reached {percentage_used:.1f}% of your monthly limit"
+        title = (
+            f"{category_name} reached {percentage_used:.1f}% of your monthly limit "
+            f"(alert at {alert_threshold_pct}%)"
+        )
         message = (
             f"You have {_format_ron(max(Decimal('0.00'), remaining_amount))} RON left in "
             f"{category_name} this month. Planning your next few purchases can help you stay "
@@ -145,6 +149,7 @@ def build_constructive_alert(item: BudgetItemResponse) -> BudgetConstructiveAler
         percentage_used=item.percentage_used,
         limit_amount=item.limit_amount,
         remaining_amount=item.remaining_amount,
+        alert_threshold_pct=item.alert_threshold_pct,
     )
     assert text is not None
     title, message = text
@@ -153,6 +158,7 @@ def build_constructive_alert(item: BudgetItemResponse) -> BudgetConstructiveAler
         category_id=item.category_id,
         category_name=item.category_name,
         alert_level=item.alert_level,
+        alert_threshold_pct=item.alert_threshold_pct,
         percentage_used=item.percentage_used,
         spent_amount=item.spent_amount,
         limit_amount=item.limit_amount,
@@ -163,7 +169,7 @@ def build_constructive_alert(item: BudgetItemResponse) -> BudgetConstructiveAler
 
 
 def build_budget_alerts(items: list[BudgetItemResponse]) -> list[BudgetConstructiveAlert]:
-    """Return all active >=80% constructive alerts sorted by severity and percentage descending."""
+    """Return all active threshold/exceeded alerts sorted by severity and percentage descending."""
     alerts = [alert for item in items if (alert := build_constructive_alert(item)) is not None]
     alerts.sort(
         key=lambda alert: (
@@ -183,13 +189,15 @@ def _to_budget_item_response(
 ) -> BudgetItemResponse:
     remaining_amount = budget.limit_amount - spent_amount
     percentage_used = _compute_percentage(spent_amount, budget.limit_amount)
-    alert_level = _compute_alert_level(percentage_used)
+    threshold_pct = int(budget.alert_threshold_pct or 80)
+    alert_level = _compute_alert_level(percentage_used, threshold_pct)
     alert_text = build_constructive_alert_text(
         category_name=budget.category.name,
         alert_level=alert_level,
         percentage_used=percentage_used,
         limit_amount=budget.limit_amount,
         remaining_amount=remaining_amount,
+        alert_threshold_pct=threshold_pct,
     )
     return BudgetItemResponse(
         id=budget.id,
@@ -199,6 +207,7 @@ def _to_budget_item_response(
         category_type=budget.category.type,
         month=target_month,
         limit_amount=budget.limit_amount,
+        alert_threshold_pct=threshold_pct,
         spent_amount=spent_amount,
         remaining_amount=remaining_amount,
         percentage_used=percentage_used,
@@ -294,10 +303,12 @@ def upsert_budget(
             category_id=payload.category_id,
             month=RECURRING_BUDGET_MONTH,
             limit_amount=payload.limit_amount,
+            alert_threshold_pct=payload.alert_threshold_pct,
         )
         db.add(budget)
     else:
         budget.limit_amount = payload.limit_amount
+        budget.alert_threshold_pct = payload.alert_threshold_pct
 
     # Remove any legacy month-specific rows for this category so the recurring limit is canonical.
     db.execute(

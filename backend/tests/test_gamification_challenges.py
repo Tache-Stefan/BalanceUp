@@ -404,3 +404,143 @@ def test_streak_badge_unlocks_immediately_and_overview_payload(
         select(PointsLedger).where(PointsLedger.user_id == user.id)
     ).all()
     assert len(ledger_count) == 1
+
+
+def test_challenge_reevaluated_on_transaction_update_and_delete(
+    client: TestClient, db_session: Session
+) -> None:
+    moderator = _create_user(db_session, email="mod-reeval@example.com", role=UserRole.MODERATOR)
+    user = _create_user(db_session, email="user-reeval@example.com", role=UserRole.USER)
+    food_cat = _get_global_category(db_session, "Food Delivery & Dining", CategoryType.EXPENSE)
+    groceries_cat = _get_global_category(db_session, "Groceries", CategoryType.EXPENSE)
+
+    now = datetime.now(UTC)
+    today = now.date()
+
+    active_challenge = Challenge(
+        created_by=moderator.id,
+        title="No Food Delivery 7d Reeval",
+        category_id=food_cat.id,
+        max_amount=Decimal("0.00"),
+        duration_days=7,
+        available_from=today - timedelta(days=5),
+        available_until=today + timedelta(days=5),
+        points_reward=25,
+        is_active=True,
+    )
+    ended_challenge = Challenge(
+        created_by=moderator.id,
+        title="Ended Cap 100 Reeval",
+        category_id=groceries_cat.id,
+        max_amount=Decimal("100.00"),
+        duration_days=5,
+        available_from=today - timedelta(days=10),
+        available_until=today + timedelta(days=5),
+        points_reward=40,
+        is_active=True,
+    )
+    db_session.add_all([active_challenge, ended_challenge])
+    db_session.flush()
+
+    uc_active = UserChallenge(
+        user_id=user.id,
+        challenge_id=active_challenge.id,
+        started_at=now - timedelta(days=2),
+        ends_at=now + timedelta(days=5),
+        status=ChallengeStatus.ACTIVE,
+    )
+    uc_ended = UserChallenge(
+        user_id=user.id,
+        challenge_id=ended_challenge.id,
+        started_at=now - timedelta(days=6),
+        ends_at=now - timedelta(days=1),
+        status=ChallengeStatus.ACTIVE,
+    )
+    db_session.add_all([uc_active, uc_ended])
+    db_session.commit()
+
+    headers = _auth_headers(user)
+
+    # 1. Create a violating Food Delivery transaction -> uc_active fails immediately
+    food_tx = client.post(
+        "/api/v1/transactions",
+        json={
+            "category_id": food_cat.id,
+            "amount": "35.00",
+            "transaction_date": str(today),
+            "description": "Wrongly categorized groceries",
+        },
+        headers=headers,
+    )
+    assert food_tx.status_code == 201
+    food_tx_id = food_tx.json()["id"]
+
+    db_session.refresh(uc_active)
+    assert uc_active.status == ChallengeStatus.FAILED
+    assert uc_active.finished_at is not None
+
+    # 2. Updating the transaction to Groceries (under limit) re-evaluates uc_active -> ACTIVE
+    patch_res = client.patch(
+        f"/api/v1/transactions/{food_tx_id}",
+        json={"category_id": groceries_cat.id},
+        headers=headers,
+    )
+    assert patch_res.status_code == 200
+    db_session.refresh(uc_active)
+    assert uc_active.status == ChallengeStatus.ACTIVE
+    assert uc_active.finished_at is None
+
+    # 3. Updating back to Food Delivery makes it FAILED again; deleting it restores ACTIVE
+    assert (
+        client.patch(
+            f"/api/v1/transactions/{food_tx_id}",
+            json={"category_id": food_cat.id},
+            headers=headers,
+        ).status_code
+        == 200
+    )
+    db_session.refresh(uc_active)
+    assert uc_active.status == ChallengeStatus.FAILED
+
+    delete_res = client.delete(f"/api/v1/transactions/{food_tx_id}", headers=headers)
+    assert delete_res.status_code == 204
+    db_session.refresh(uc_active)
+    assert uc_active.status == ChallengeStatus.ACTIVE
+    assert uc_active.finished_at is None
+
+    # 4. Ended challenge: completed with +40 pts; editing a tx inside window reverses points
+    ended_tx = client.post(
+        "/api/v1/transactions",
+        json={
+            "category_id": groceries_cat.id,
+            "amount": "80.00",
+            "transaction_date": str((now - timedelta(days=3)).date()),
+            "description": "Within cap",
+        },
+        headers=headers,
+    )
+    assert ended_tx.status_code == 201
+    ended_tx_id = ended_tx.json()["id"]
+
+    db_session.refresh(uc_ended)
+    assert uc_ended.status == ChallengeStatus.COMPLETED
+    assert get_user_total_points(db_session, user.id) == 40
+
+    # Increase amount to 150 (> 100) -> transitions COMPLETED -> FAILED and reverses 40 pts
+    assert (
+        client.patch(
+            f"/api/v1/transactions/{ended_tx_id}",
+            json={"amount": "150.00"},
+            headers=headers,
+        ).status_code
+        == 200
+    )
+    db_session.refresh(uc_ended)
+    assert uc_ended.status == ChallengeStatus.FAILED
+    assert get_user_total_points(db_session, user.id) == 0
+
+    # Delete that transaction -> FAILED -> COMPLETED and restores +40 pts
+    assert client.delete(f"/api/v1/transactions/{ended_tx_id}", headers=headers).status_code == 204
+    db_session.refresh(uc_ended)
+    assert uc_ended.status == ChallengeStatus.COMPLETED
+    assert get_user_total_points(db_session, user.id) == 40

@@ -24,8 +24,9 @@ import {
 import "./BudgetsPage.css";
 
 function getBadgeText(budget: BudgetItem): string {
+  const threshold = budget.alert_threshold_pct ?? 80;
   if (budget.alert_level === "warning_80") {
-    return "80% limit reached";
+    return `${threshold}% limit reached`;
   }
   if (budget.alert_level === "exceeded") {
     const remaining = Number(budget.remaining_amount);
@@ -39,22 +40,23 @@ function getBadgeText(budget: BudgetItem): string {
 
 function getCardHelperCopy(budget: BudgetItem): { primary: string; secondary: string } {
   const remaining = Number(budget.remaining_amount);
+  const threshold = budget.alert_threshold_pct ?? 80;
 
   if (budget.alert_level === "exceeded") {
     return {
       primary: "Limit exceeded. Rebalance with other savings.",
-      secondary: "A small adjustment can bring things back in balance.",
+      secondary: `Alert threshold was ${threshold}%. A small adjustment can bring things back in balance.`,
     };
   }
   if (budget.alert_level === "warning_80") {
     return {
-      primary: `${formatAmountRon(remaining)} RON remaining. Close to planned limit.`,
+      primary: `${formatAmountRon(remaining)} RON remaining. Reached ${threshold}% alert threshold.`,
       secondary: "Room for a few more planned expenses.",
     };
   }
   return {
     primary: `${formatAmountRon(remaining)} RON left`,
-    secondary: "Your category budget still has room to spare.",
+    secondary: `Alert configured at ${threshold}% of limit.`,
   };
 }
 
@@ -263,11 +265,11 @@ export function BudgetsPage() {
                 <div className="budgets-legend" aria-hidden="true">
                   <span className="budgets-legend__item">
                     <span className="budgets-legend__dot budgets-legend__dot--under_80" />
-                    Under 80%
+                    Below threshold
                   </span>
                   <span className="budgets-legend__item">
                     <span className="budgets-legend__dot budgets-legend__dot--warning_80" />
-                    80&ndash;99%
+                    Alert threshold&ndash;99%
                   </span>
                   <span className="budgets-legend__item">
                     <span className="budgets-legend__dot budgets-legend__dot--exceeded" />
