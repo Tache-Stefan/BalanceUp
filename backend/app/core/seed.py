@@ -1,15 +1,25 @@
 from datetime import UTC, datetime
+from decimal import Decimal
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
+from app.models.consultation import ConsultationRequest, Payment
 from app.models.content import Article
-from app.models.enums import ArticleStatus, BadgeCriteria, CategoryType, UserRole
+from app.models.enums import (
+    ArticleStatus,
+    BadgeCriteria,
+    CategoryType,
+    ConsultationStatus,
+    PaymentStatus,
+    UserRole,
+    VerificationStatus,
+)
 from app.models.finance import Category
 from app.models.gamification import Badge
-from app.models.user import User
+from app.models.user import ModeratorProfile, User
 
 DEFAULT_GLOBAL_CATEGORIES: tuple[tuple[str, CategoryType], ...] = (
     # Income
@@ -100,6 +110,164 @@ DEFAULT_USERS: tuple[tuple[str, str, str, UserRole], ...] = (
         "BalanceUp Moderator",
         UserRole.MODERATOR,
     ),
+    (
+        "elena.dumitru@balanceup.app",
+        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        "Elena Dumitru",
+        UserRole.MODERATOR,
+    ),
+    (
+        "radu.ionescu@balanceup.app",
+        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        "Radu Ionescu",
+        UserRole.MODERATOR,
+    ),
+    (
+        "andrei.m@balanceup.app",
+        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        "Andrei M.",
+        UserRole.USER,
+    ),
+    (
+        "ioana.t@balanceup.app",
+        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        "Ioana T.",
+        UserRole.USER,
+    ),
+    (
+        "simona.v@balanceup.app",
+        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        "Simona V.",
+        UserRole.USER,
+    ),
+)
+
+DEFAULT_ADVISOR_PROFILES: tuple[dict[str, object], ...] = (
+    {
+        "email": "moderator@balanceup.app",
+        "headline": "Certified Financial Planner & Budgeting Coach",
+        "specialization": "Student Budgeting & Cost Cutting",
+        "experience_years": 4,
+        "bio": (
+            "Specialized in guiding university students through their first years of financial "
+            "independence. I focus on eliminating stress around variable spending, optimizing "
+            "fixed bills, and designing realistic, low-friction savings routines that stick."
+        ),
+        "education": "B.Sc. in Finance & Banking (ASE Bucharest), M.Sc. in Behavioral Economics.",
+        "accreditation_details": (
+            "Certified Financial Planner (CFP), European Financial Advisor (EFA)."
+        ),
+        "methodology": (
+            "Advanced cash flow modeling with Excel/Python, zero-based budgeting systems, "
+            "and habit-tracking frameworks tailored to student life."
+        ),
+        "plan_title": "3-Month Student Starter Plan",
+        "plan_highlights": [
+            "Personalized monthly budget architecture based on your income profile",
+            "Weekly check-in checklist to keep impulse spending under control",
+            "Complete action plan with habit trackers and milestone goals",
+        ],
+        "consultation_price": Decimal("99.00"),
+        "consultation_duration_min": 45,
+        "availability_notes": "Mon-Fri 16:00-20:00 EET",
+        "is_listed": True,
+    },
+    {
+        "email": "elena.dumitru@balanceup.app",
+        "headline": "Emergency Fund Strategist & Personal Finance Mentor",
+        "specialization": "Emergency Fund & Saving Discipline",
+        "experience_years": 6,
+        "bio": (
+            "Helping young professionals and students move from paycheck-to-paycheck stress to a "
+            "calm, automated emergency fund without giving up the experiences they care about."
+        ),
+        "education": "B.Sc. in Economics (Babes-Bolyai University), Certified Money Coach.",
+        "accreditation_details": (
+            "Accredited Financial Counselor (AFC), Behavioral Savings Specialist."
+        ),
+        "methodology": (
+            "Pay-yourself-first automation, envelope spending buckets, and step-by-step "
+            "micro-saving challenges built around irregular student income."
+        ),
+        "plan_title": "Fast Emergency Buffer Roadmap",
+        "plan_highlights": [
+            "Custom 1,000-2,500 RON emergency buffer timeline tailored to your cash flow",
+            "Subscription and recurring-expense audit to free up monthly savings",
+            "Automated savings split blueprint and milestone review session",
+        ],
+        "consultation_price": Decimal("120.00"),
+        "consultation_duration_min": 50,
+        "availability_notes": "Tue-Thu 14:00-19:00 EET",
+        "is_listed": True,
+    },
+    {
+        "email": "radu.ionescu@balanceup.app",
+        "headline": "Fixed-Cost Optimizer & Debt-Free Graduation Coach",
+        "specialization": "Debt Elimination & Fixed Costs",
+        "experience_years": 5,
+        "bio": (
+            "Focused on helping students restructure rent, utilities, and credit installments so "
+            "they graduate debt-free with clear monthly visibility and predictable savings."
+        ),
+        "education": "M.Sc. in Financial Management (ASE Bucharest).",
+        "accreditation_details": (
+            "European Financial Planner (EFP), Debt & Cash Flow Advisory Certificate."
+        ),
+        "methodology": (
+            "Fixed-cost ratio diagnostics, debt-avalanche scheduling, and quarterly budget "
+            "rebalancing templates."
+        ),
+        "plan_title": "Zero-Debt Graduation Strategy",
+        "plan_highlights": [
+            "Complete audit of fixed costs, rent ratio, and recurring obligations",
+            "Structured debt payoff calendar with zero-surprise monthly buffers",
+            "1-on-1 Q&A follow-up to adjust your plan after the first month",
+        ],
+        "consultation_price": Decimal("140.00"),
+        "consultation_duration_min": 60,
+        "availability_notes": "Mon, Wed, Fri 17:00-21:00 EET",
+        "is_listed": True,
+    },
+)
+
+DEFAULT_ADVISOR_REVIEWS: tuple[dict[str, object], ...] = (
+    {
+        "student_email": "andrei.m@balanceup.app",
+        "advisor_email": "moderator@balanceup.app",
+        "message": "Looking to organize my student rent and reduce weekend delivery spending.",
+        "status": ConsultationStatus.COMPLETED,
+        "rating": Decimal("5.0"),
+        "comment": (
+            "The 3-Month Starter Plan helped me organize my rent and stop overspending on "
+            "delivery. Super practical!"
+        ),
+    },
+    {
+        "student_email": "simona.v@balanceup.app",
+        "advisor_email": "moderator@balanceup.app",
+        "message": "Want a realistic savings routine on a part-time student budget.",
+        "status": ConsultationStatus.COMPLETED,
+        "rating": Decimal("4.8"),
+        "comment": "Practical and realistic. Built my first 500 RON emergency fund in 2 months.",
+    },
+    {
+        "student_email": "ioana.t@balanceup.app",
+        "advisor_email": "elena.dumitru@balanceup.app",
+        "message": "Need help building my first emergency buffer before exams.",
+        "status": ConsultationStatus.COMPLETED,
+        "rating": Decimal("4.9"),
+        "comment": "Clear, actionable advice. Worth every leu.",
+    },
+    {
+        "student_email": "andrei.m@balanceup.app",
+        "advisor_email": "radu.ionescu@balanceup.app",
+        "message": "Auditing my fixed monthly expenses and credit installments.",
+        "status": ConsultationStatus.COMPLETED,
+        "rating": Decimal("5.0"),
+        "comment": (
+            "Helped me cut 220 RON/month from fixed subscriptions and map out a clear payoff plan."
+        ),
+    },
 )
 
 DEFAULT_ARTICLES: tuple[tuple[str, str, int, str], ...] = (
@@ -264,18 +432,117 @@ def seed_default_articles(db: Session) -> int:
     return inserted
 
 
+def seed_default_advisors(db: Session) -> int:
+    """Insert default verified advisor profiles and starter student reviews idempotently."""
+    admin = db.scalar(select(User).where(func.lower(User.email) == "admin@balanceup.app"))
+    if admin is None:
+        return 0
+
+    now = datetime.now(UTC)
+    inserted_profiles = 0
+
+    for item in DEFAULT_ADVISOR_PROFILES:
+        email = str(item["email"]).lower()
+        advisor_user = db.scalar(select(User).where(func.lower(User.email) == email))
+        if advisor_user is None:
+            continue
+
+        existing_profile = db.get(ModeratorProfile, advisor_user.id)
+        if existing_profile is None:
+            db.add(
+                ModeratorProfile(
+                    user_id=advisor_user.id,
+                    headline=str(item["headline"]),
+                    specialization=str(item["specialization"]),
+                    experience_years=int(item["experience_years"]),
+                    bio=str(item["bio"]),
+                    education=str(item["education"]),
+                    accreditation_details=str(item["accreditation_details"]),
+                    methodology=str(item["methodology"]),
+                    plan_title=str(item["plan_title"]),
+                    plan_highlights=list(item["plan_highlights"]),
+                    consultation_price=item["consultation_price"],
+                    consultation_duration_min=int(item["consultation_duration_min"]),
+                    availability_notes=str(item["availability_notes"]),
+                    is_listed=bool(item["is_listed"]),
+                    verification_status=VerificationStatus.APPROVED,
+                    verified_by=admin.id,
+                    verified_at=now,
+                )
+            )
+            inserted_profiles += 1
+
+    db.flush()
+
+    for review in DEFAULT_ADVISOR_REVIEWS:
+        student = db.scalar(
+            select(User).where(func.lower(User.email) == str(review["student_email"]).lower())
+        )
+        advisor = db.scalar(
+            select(User).where(func.lower(User.email) == str(review["advisor_email"]).lower())
+        )
+        if student is None or advisor is None:
+            continue
+
+        existing_request = db.scalar(
+            select(ConsultationRequest).where(
+                ConsultationRequest.user_id == student.id,
+                ConsultationRequest.moderator_id == advisor.id,
+            )
+        )
+        if existing_request is not None:
+            continue
+
+        profile = db.get(ModeratorProfile, advisor.id)
+        price = (
+            profile.consultation_price
+            if profile and profile.consultation_price
+            else Decimal("99.00")
+        )
+        consultation = ConsultationRequest(
+            user_id=student.id,
+            moderator_id=advisor.id,
+            message=str(review["message"]),
+            status=review["status"],
+            user_contact=student.email,
+            moderator_contact=advisor.email,
+            responded_at=now,
+            completed_at=now if review["status"] == ConsultationStatus.COMPLETED else None,
+            review_rating=review["rating"],
+            review_comment=str(review["comment"]),
+            review_created_at=now,
+        )
+        db.add(consultation)
+        db.flush()
+        db.add(
+            Payment(
+                consultation_request_id=consultation.id,
+                provider="mock_stripe",
+                provider_payment_id=f"mock_seed_{consultation.id}_{advisor.id}_{student.id}",
+                amount=price,
+                currency="RON",
+                status=PaymentStatus.SUCCEEDED,
+                paid_at=now,
+            )
+        )
+
+    db.flush()
+    return inserted_profiles
+
+
 def main() -> None:
-    """Seed default categories, badges, test accounts, and starter articles."""
+    """Seed default categories, badges, test accounts, starter articles, and advisors."""
     with SessionLocal() as db:
         inserted_categories = seed_default_categories(db)
         inserted_badges = seed_default_badges(db)
         inserted_users = seed_default_users(db)
         inserted_articles = seed_default_articles(db)
+        inserted_advisors = seed_default_advisors(db)
         db.commit()
     print(
         f"Seeded {inserted_categories} default global categories, "
         f"{inserted_badges} default badges, {inserted_users} default users, "
-        f"and {inserted_articles} default articles."
+        f"{inserted_articles} default articles, and {inserted_advisors} advisor profiles."
     )
 
 

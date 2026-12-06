@@ -1,0 +1,1132 @@
+.advisors-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+/* Search Bar */
+.advisors-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.advisors-search-icon {
+  position: absolute;
+  left: 1rem;
+  color: #6b7b72;
+  display: inline-flex;
+  pointer-events: none;
+}
+
+.advisors-search-input {
+  width: 100%;
+  padding: 0.78rem 1rem 0.78rem 2.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid #e2e8e4;
+  background-color: #ffffff;
+  color: #16291e;
+  font-size: 0.9375rem;
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.advisors-search-input::placeholder {
+  color: #8a9990;
+}
+
+.advisors-search-input:focus {
+  border-color: #1b4d33;
+  box-shadow: 0 0 0 3px rgba(27, 77, 51, 0.1);
+}
+
+/* How it works banner */
+.advisors-how-it-works {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  padding: 1.1rem 1.35rem;
+  border-radius: 0.9rem;
+  border: 1px solid #e1e9e4;
+  background-color: #f3f7f4;
+  color: #1f3328;
+  font-size: 0.9rem;
+}
+
+.advisors-how-it-works__title {
+  color: #153e29;
+  font-weight: 700;
+}
+
+.advisors-how-it-works__steps {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+  color: #2f4237;
+}
+
+.advisors-how-it-works__arrow {
+  display: inline-flex;
+  color: #4f6458;
+}
+
+/* Shared Buttons & Banners */
+.advisors-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.68rem 1.2rem;
+  border-radius: 0.65rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.advisors-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.advisors-btn--primary {
+  background-color: #184a31;
+  color: #ffffff;
+}
+
+.advisors-btn--primary:hover:not(:disabled) {
+  background-color: #133c27;
+}
+
+.advisors-btn--outline {
+  background-color: #ffffff;
+  color: #184a31;
+  border-color: #d6e0da;
+}
+
+.advisors-btn--outline:hover:not(:disabled) {
+  background-color: #f3f7f4;
+}
+
+.advisors-btn--full {
+  width: 100%;
+}
+
+.advisors-btn--sm {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.8125rem;
+}
+
+.advisors-banner {
+  padding: 0.8rem 1rem;
+  border-radius: 0.7rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.advisors-banner--error {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.advisors-banner--success {
+  background-color: #ecfdf3;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+.advisors-field-error {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: #b91c1c;
+}
+
+.advisors-empty-state {
+  padding: 2.25rem 1.5rem;
+  border-radius: 0.95rem;
+  border: 1px dashed #d4dfd8;
+  background-color: #ffffff;
+  text-align: center;
+  color: #5b6b62;
+  font-size: 0.9375rem;
+}
+
+/* Avatars & Shared Identity Elements */
+.advisor-avatar {
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #215b3d 0%, #3d7b5b 100%);
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 1.05rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+}
+
+.advisor-avatar--md {
+  width: 66px;
+  height: 66px;
+  font-size: 1.25rem;
+}
+
+.advisor-avatar--lg {
+  width: 72px;
+  height: 72px;
+  font-size: 1.35rem;
+}
+
+.advisor-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.advisor-verified-icon {
+  display: inline-flex;
+  color: #184a31;
+}
+
+/* Student Advisor Grid */
+.advisors-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.15rem;
+}
+
+.advisor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.05rem;
+  padding: 1.35rem;
+  border-radius: 0.95rem;
+  border: 1px solid #e2e8e4;
+  background-color: #ffffff;
+  box-shadow: 0 1px 2px rgba(22, 41, 30, 0.03);
+}
+
+.advisor-card__header {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.advisor-card__identity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.advisor-card__name {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #16291e;
+}
+
+.advisor-card__rating {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  color: #4f6157;
+}
+
+.advisor-card__spec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.advisor-card__label {
+  font-size: 0.75rem;
+  color: #708077;
+  font-weight: 500;
+}
+
+.advisor-card__spec-value {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #1d3227;
+}
+
+.advisor-card__plan-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 1rem 1.05rem;
+  border-radius: 0.75rem;
+  background-color: #f4f7f5;
+  flex: 1;
+}
+
+.advisor-card__plan-title {
+  margin: 0;
+  font-size: 0.975rem;
+  font-weight: 700;
+  color: #16291e;
+}
+
+.advisor-card__plan-price {
+  margin: 0.25rem 0 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #15452d;
+  letter-spacing: -0.02em;
+}
+
+/* Recent Student Reviews Section */
+.advisors-recent-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 0.35rem;
+}
+
+.advisors-recent-reviews__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #16291e;
+}
+
+.advisors-recent-reviews__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.recent-review-card {
+  padding: 1.1rem 1.2rem;
+  border-radius: 0.85rem;
+  border: 1px solid #e2e8e4;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.recent-review-card__author {
+  font-size: 0.9rem;
+  color: #16291e;
+}
+
+.recent-review-card__body {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.875rem;
+  color: #4f6157;
+  line-height: 1.45;
+}
+
+.recent-review-card__star {
+  display: inline-flex;
+  color: #184a31;
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+}
+
+/* Moderator Workspace */
+.mod-listing-card {
+  padding: 1.5rem;
+  border-radius: 1rem;
+  border: 1px solid #e2e8e4;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+}
+
+.mod-listing-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+}
+
+.mod-listing-card__title {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #16291e;
+}
+
+.mod-listing-card__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.mod-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.mod-status-pill__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background-color: currentColor;
+}
+
+.mod-status-pill--live {
+  background-color: #e8f4ec;
+  color: #185134;
+}
+
+.mod-status-pill--pending {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.mod-status-pill--muted {
+  background-color: #f1f5f3;
+  color: #5b6b62;
+}
+
+.mod-listing-card__body {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.15fr) minmax(240px, 1.35fr) auto;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.mod-identity {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.mod-identity__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.mod-identity__name {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #16291e;
+}
+
+.mod-identity__headline {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #4f6157;
+}
+
+.mod-identity__credentials {
+  margin: 0 0 0.35rem;
+  font-size: 0.8125rem;
+  color: #6b7b72;
+}
+
+.mod-plan-summary {
+  padding: 1.1rem 1.25rem;
+  border-radius: 0.85rem;
+  border: 1px solid #e4eae6;
+  background-color: #fafcfb;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mod-plan-summary__eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #6c7c73;
+  text-transform: uppercase;
+}
+
+.mod-plan-summary__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #16291e;
+}
+
+.mod-plan-summary__caption {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #5b6b62;
+}
+
+.mod-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-right: 0.5rem;
+}
+
+.mod-metric {
+  display: flex;
+  flex-direction: column;
+}
+
+.mod-metric__value {
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: #153e29;
+}
+
+.mod-metric__label {
+  font-size: 0.8125rem;
+  color: #5b6b62;
+}
+
+/* Moderator Reviews Section */
+.mod-reviews-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.mod-reviews-section__eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #6c7c73;
+  text-transform: uppercase;
+}
+
+.mod-reviews-section__heading {
+  margin: 0 0 0.5rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #16291e;
+}
+
+.mod-reviews-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.mod-review-card {
+  padding: 1.25rem;
+  border-radius: 0.9rem;
+  border: 1px solid #e2e8e4;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.mod-reply-trigger {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: none;
+  background: transparent;
+  padding: 0.25rem 0;
+  color: #184a31;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mod-reply-trigger:hover {
+  text-decoration: underline;
+}
+
+.mod-reply-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.mod-reply-box textarea {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.6rem;
+  border: 1px solid #d4dfd8;
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: #16291e;
+  resize: vertical;
+}
+
+.mod-reply-box__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+/* Modals */
+.advisors-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(17, 29, 22, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  z-index: 50;
+}
+
+.advisors-modal {
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 1.05rem;
+  background-color: #ffffff;
+  box-shadow: 0 24px 60px rgba(17, 29, 22, 0.24);
+  display: flex;
+  flex-direction: column;
+}
+
+.advisors-modal--profile {
+  max-width: 780px;
+}
+
+.advisors-modal--edit {
+  max-width: 680px;
+}
+
+.advisors-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.45rem 1.6rem 1rem;
+}
+
+.advisors-modal__header--profile {
+  padding-bottom: 0.75rem;
+}
+
+.advisors-modal__title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #153e29;
+}
+
+.advisors-modal__subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.9rem;
+  color: #5b6b62;
+}
+
+.advisors-modal__close {
+  border: none;
+  background: transparent;
+  color: #5b6b62;
+  font-size: 1.65rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.15rem 0.35rem;
+  border-radius: 0.4rem;
+}
+
+.advisors-modal__close:hover {
+  background-color: #f1f5f3;
+  color: #16291e;
+}
+
+.advisors-modal__body {
+  padding: 0.5rem 1.6rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.advisors-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding: 1rem 1.6rem;
+  border-top: 1px solid #e6ece8;
+}
+
+/* Profile Modal Content */
+.advisor-profile-hero {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.advisor-profile-hero__info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.advisor-profile-hero__name {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #16291e;
+}
+
+.advisor-profile-hero__subtitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: #5b6b62;
+}
+
+.advisor-stats-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background-color: #eaf3ed;
+  color: #184a31;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  align-self: flex-start;
+  margin-top: 0.2rem;
+}
+
+.advisor-stats-pill--compact {
+  margin-top: 0.15rem;
+}
+
+.advisor-profile-bio {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: #3a4c42;
+}
+
+.advisor-profile-divider {
+  height: 1px;
+  background-color: #e8eeea;
+}
+
+.advisor-detail-card {
+  padding: 1.2rem 1.35rem;
+  border-radius: 0.85rem;
+  border: 1px solid #e3e9e5;
+  background-color: #fbfcfb;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.advisor-detail-card__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #16291e;
+}
+
+.advisor-detail-card__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.885rem;
+  color: #46584e;
+  line-height: 1.45;
+}
+
+.advisor-detail-card__lines p {
+  margin: 0;
+}
+
+.advisor-detail-card__lines strong {
+  color: #1d3227;
+}
+
+.advisor-plan-detail__title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #16291e;
+}
+
+.advisor-plan-detail__price-row {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.advisor-plan-detail__price {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #15452d;
+}
+
+.advisor-plan-detail__billing {
+  font-size: 0.875rem;
+  color: #6b7b72;
+}
+
+.advisor-plan-detail__included {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.advisor-plan-detail__included-label {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #1d3227;
+}
+
+.advisor-plan-detail__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.advisor-plan-detail__list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.885rem;
+  color: #3a4c42;
+}
+
+.advisor-check-icon {
+  display: inline-flex;
+  color: #184a31;
+  margin-top: 0.1rem;
+  flex-shrink: 0;
+}
+
+.advisor-client-unlocked {
+  padding: 0.85rem 1rem;
+  border-radius: 0.7rem;
+  background-color: #eaf5ee;
+  border: 1px solid #c5e3cf;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.advisor-client-unlocked__badge {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #15452d;
+}
+
+.advisor-client-unlocked__contact {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #294134;
+}
+
+/* Modal Reviews */
+.advisor-modal-reviews {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.advisor-modal-reviews__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.advisor-modal-reviews__header h4 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #16291e;
+}
+
+.advisor-write-review-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.9rem;
+  border-radius: 999px;
+  border: 1px solid #d8e5dd;
+  background-color: #eff6f1;
+  color: #184a31;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.advisor-write-review-btn span {
+  font-weight: 500;
+  color: #5b6b62;
+}
+
+.advisor-write-review-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
+.advisor-write-review-btn--enabled {
+  cursor: pointer;
+}
+
+.advisor-write-review-btn--enabled:hover {
+  background-color: #e0efe5;
+}
+
+.advisor-review-form {
+  padding: 1rem;
+  border-radius: 0.8rem;
+  border: 1px solid #d8e5dd;
+  background-color: #f8fbf9;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.advisor-review-form__row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.advisor-review-form__row label,
+.advisor-review-form__label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #1d3227;
+}
+
+.advisor-review-form select,
+.advisor-review-form textarea {
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.55rem;
+  border: 1px solid #d4dfd8;
+  background-color: #ffffff;
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: #16291e;
+}
+
+.advisor-review-form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.advisor-modal-reviews__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.advisor-review-card {
+  padding: 1rem 1.1rem;
+  border-radius: 0.8rem;
+  border: 1px solid #e3e9e5;
+  background-color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.advisor-review-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: #16291e;
+  font-size: 0.9rem;
+}
+
+.advisor-review-card__rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #184a31;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.advisor-review-card__comment {
+  margin: 0;
+  font-size: 0.865rem;
+  line-height: 1.45;
+  color: #4f6157;
+}
+
+.advisor-review-card__reply {
+  margin-top: 0.2rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.55rem;
+  background-color: #f3f7f4;
+  font-size: 0.82rem;
+  color: #2c4135;
+}
+
+.advisor-empty-reviews {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #6b7b72;
+}
+
+/* Edit Modal Form */
+.advisors-edit-form {
+  gap: 1.15rem;
+}
+
+.advisors-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.advisors-form-field label,
+.advisors-form-field__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #1d3227;
+}
+
+.advisors-form-field input,
+.advisors-form-field textarea {
+  width: 100%;
+  padding: 0.72rem 0.9rem;
+  border-radius: 0.65rem;
+  border: 1px solid #dce4df;
+  background-color: #ffffff;
+  font-family: inherit;
+  font-size: 0.925rem;
+  color: #16291e;
+  outline: none;
+}
+
+.advisors-form-field input:focus,
+.advisors-form-field textarea:focus {
+  border-color: #184a31;
+  box-shadow: 0 0 0 3px rgba(24, 74, 49, 0.08);
+}
+
+.advisors-edit-form__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 170px;
+  gap: 0.9rem;
+}
+
+.advisors-price-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.advisors-price-input-wrap input {
+  padding-right: 3.4rem;
+}
+
+.advisors-price-input-suffix {
+  position: absolute;
+  right: 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #6b7b72;
+  pointer-events: none;
+}
+
+.advisors-highlights-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.advisors-highlight-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.85rem;
+  border-radius: 0.65rem;
+  border: 1px solid #e1e8e4;
+  background-color: #fafcfb;
+}
+
+.advisors-highlight-bullet {
+  color: #184a31;
+  font-weight: 800;
+  font-size: 1rem;
+}
+
+.advisors-highlight-row input {
+  border: none;
+  background: transparent;
+  padding: 0.5rem 0;
+  box-shadow: none;
+}
+
+.advisors-highlight-row input:focus {
+  border: none;
+  box-shadow: none;
+}
+
+.advisors-checkbox-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9rem;
+  color: #1d3227;
+  cursor: pointer;
+}
+
+.advisors-checkbox-row input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #184a31;
+  cursor: pointer;
+}
+
+/* Responsive */
+@media (max-width: 1120px) {
+  .advisors-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mod-listing-card__body {
+    grid-template-columns: 1fr;
+  }
+
+  .mod-metrics {
+    flex-direction: row;
+    gap: 2rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .advisors-grid,
+  .advisors-recent-reviews__grid,
+  .mod-reviews-grid,
+  .advisor-modal-reviews__grid,
+  .advisors-edit-form__row {
+    grid-template-columns: 1fr;
+  }
+}

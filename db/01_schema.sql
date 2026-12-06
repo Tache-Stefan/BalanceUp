@@ -100,12 +100,18 @@ ON users (LOWER(email));
 CREATE TABLE moderator_profiles (
     user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
     bio TEXT,
+    headline VARCHAR(160),
     specialization VARCHAR(150),
     experience_years SMALLINT CHECK (experience_years >= 0),
+    education TEXT,
+    methodology TEXT,
     accreditation_details TEXT NOT NULL,
     verification_status verification_status NOT NULL DEFAULT 'pending',
     verified_by BIGINT REFERENCES users(id),
     verified_at TIMESTAMPTZ,
+    plan_title VARCHAR(160) NOT NULL DEFAULT 'Personalized Saving Plan',
+    plan_highlights JSONB NOT NULL DEFAULT '[]'::jsonb,
+    is_listed BOOLEAN NOT NULL DEFAULT TRUE,
     consultation_price NUMERIC(10,2) CHECK (consultation_price > 0),
     consultation_duration_min SMALLINT CHECK (consultation_duration_min > 0),
     availability_notes TEXT,
@@ -405,9 +411,16 @@ CREATE TABLE consultation_requests (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     responded_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
+    review_rating NUMERIC(2,1),
+    review_comment TEXT,
+    review_created_at TIMESTAMPTZ,
+    advisor_reply TEXT,
+    advisor_replied_at TIMESTAMPTZ,
 
     CONSTRAINT ck_consultation_not_self
-        CHECK (user_id <> moderator_id)
+        CHECK (user_id <> moderator_id),
+    CONSTRAINT ck_consultation_review_rating_range
+        CHECK (review_rating IS NULL OR (review_rating >= 1.0 AND review_rating <= 5.0))
 );
 
 CREATE INDEX ix_consultations_user

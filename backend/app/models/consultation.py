@@ -30,6 +30,10 @@ class ConsultationRequest(Base):
     __tablename__ = "consultation_requests"
     __table_args__ = (
         CheckConstraint("user_id <> moderator_id", name="not_self"),
+        CheckConstraint(
+            "review_rating IS NULL OR (review_rating >= 1.0 AND review_rating <= 5.0)",
+            name="review_rating_range",
+        ),
         Index("ix_consultations_user", "user_id", "status"),
         Index("ix_consultations_moderator", "moderator_id", "status"),
     )
@@ -63,6 +67,17 @@ class ConsultationRequest(Base):
         nullable=True,
     )
     completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    review_rating: Mapped[Decimal | None] = mapped_column(Numeric(2, 1), nullable=True)
+    review_comment: Mapped[str | None] = mapped_column(Text, nullable=True)
+    review_created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    advisor_reply: Mapped[str | None] = mapped_column(Text, nullable=True)
+    advisor_replied_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
     )
