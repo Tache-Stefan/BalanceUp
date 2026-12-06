@@ -30,6 +30,24 @@ export interface AuthResponse {
 
 export type RegisterResponse = AuthResponse | AuthUser;
 
+export interface AccountUpdatePayload {
+  display_name: string;
+}
+
+export interface ChangePasswordPayload {
+  current_password: string;
+  new_password: string;
+}
+
+export interface DeleteAccountPayload {
+  password: string;
+}
+
+export interface DeleteAccountResponse {
+  status: "deleted" | "deactivated";
+  message: string;
+}
+
 export function isAuthResponse(response: RegisterResponse): response is AuthResponse {
   return (
     typeof (response as AuthResponse).access_token === "string" &&

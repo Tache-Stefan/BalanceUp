@@ -1,6 +1,7 @@
 from datetime import date, datetime
+from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.models.enums import UserRole
 
@@ -81,3 +82,51 @@ class TokenPayload(BaseModel):
     sub: str
     role: UserRole
     exp: int
+
+
+class AccountUpdateRequest(BaseModel):
+    """Payload for updating the authenticated user's profile details."""
+
+    display_name: str = Field(..., min_length=2, max_length=100)
+
+    @field_validator("display_name", mode="before")
+    @classmethod
+    def strip_display_name(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+
+class ChangePasswordRequest(BaseModel):
+    """Payload for changing the authenticated user's password."""
+
+    current_password: str = Field(..., min_length=1)
+    new_password: str = Field(..., min_length=8)
+
+    @field_validator("new_password", mode="after")
+    @classmethod
+    def validate_new_password_byte_length(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > MAX_BCRYPT_PASSWORD_BYTES:
+            raise ValueError(
+                f"Password must be at most {MAX_BCRYPT_PASSWORD_BYTES} bytes when UTF-8 encoded."
+            )
+        return value
+
+    @model_validator(mode="after")
+    def validate_passwords_differ(self) -> "ChangePasswordRequest":
+        if self.new_password == self.current_password:
+            raise ValueError("New password must be different from your current password.")
+        return self
+
+
+class DeleteAccountRequest(BaseModel):
+    """Payload confirming account deletion or anonymization with the user's password."""
+
+    password: str = Field(..., min_length=1)
+
+
+class DeleteAccountResponse(BaseModel):
+    """Result returned after deleting or deactivating/anonymizing an account."""
+
+    status: Literal["deleted", "deactivated"]
+    message: str

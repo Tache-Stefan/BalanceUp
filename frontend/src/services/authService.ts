@@ -1,6 +1,10 @@
 import type {
+  AccountUpdatePayload,
   AuthResponse,
   AuthUser,
+  ChangePasswordPayload,
+  DeleteAccountPayload,
+  DeleteAccountResponse,
   LoginPayload,
   RegisterPayload,
   RegisterResponse,
@@ -28,5 +32,29 @@ export function getCurrentUser(token?: string): Promise<AuthUser> {
     method: "GET",
     auth: true,
     token,
+  });
+}
+
+export function updateAccount(payload: AccountUpdatePayload): Promise<AuthUser> {
+  return apiRequest<AuthUser>(`${AUTH_PREFIX}/me`, {
+    method: "PATCH",
+    body: payload,
+    auth: true,
+  });
+}
+
+export function changePassword(payload: ChangePasswordPayload): Promise<null> {
+  return apiRequest<null>(`${AUTH_PREFIX}/change-password`, {
+    method: "POST",
+    body: payload,
+    auth: true,
+  });
+}
+
+export function deleteAccount(payload: DeleteAccountPayload): Promise<DeleteAccountResponse> {
+  return apiRequest<DeleteAccountResponse>(`${AUTH_PREFIX}/me`, {
+    method: "DELETE",
+    body: payload,
+    auth: true,
   });
 }
