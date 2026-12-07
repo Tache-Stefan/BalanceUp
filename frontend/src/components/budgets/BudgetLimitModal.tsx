@@ -14,12 +14,19 @@ export interface BudgetLimitModalProps {
   onDelete?: (budgetId: number) => Promise<void>;
 }
 
+const ALERT_THRESHOLD_OPTIONS = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100] as const;
+
 interface BudgetFormErrors {
   categoryId?: string;
   limitAmount?: string;
+  alertThresholdPct?: string;
 }
 
-function validateBudgetForm(categoryId: string, limitAmount: string): BudgetFormErrors {
+function validateBudgetForm(
+  categoryId: string,
+  limitAmount: string,
+  alertThresholdPct: string,
+): BudgetFormErrors {
   const errors: BudgetFormErrors = {};
 
   if (!categoryId) {
@@ -35,6 +42,18 @@ function validateBudgetForm(categoryId: string, limitAmount: string): BudgetForm
       errors.limitAmount = "Monthly limit must be greater than 0.";
     } else if (!/^\d+(\.\d{1,2})?$/.test(trimmedAmount)) {
       errors.limitAmount = "Use up to 2 decimal places.";
+    }
+  }
+
+  const trimmedThreshold = alertThresholdPct.trim();
+  if (!trimmedThreshold) {
+    errors.alertThresholdPct = "Alert threshold is required.";
+  } else if (!/^\d+$/.test(trimmedThreshold)) {
+    errors.alertThresholdPct = "Alert threshold must be a multiple of 10 between 10% and 100%.";
+  } else {
+    const parsedThreshold = Number(trimmedThreshold);
+    if (parsedThreshold < 10 || parsedThreshold > 100 || parsedThreshold % 10 !== 0) {
+      errors.alertThresholdPct = "Alert threshold must be a multiple of 10 between 10% and 100%.";
     }
   }
 
@@ -56,9 +75,12 @@ export function BudgetLimitModal({
       ? String(categories[0].id)
       : "";
   const initialLimit = editingBudget ? String(Number(editingBudget.limit_amount)) : "";
+  const rawThreshold = editingBudget?.alert_threshold_pct ?? 80;
+  const initialThreshold = String(Math.min(100, Math.max(10, Math.round(rawThreshold / 10) * 10)));
 
   const [categoryId, setCategoryId] = useState(initialCategoryId);
   const [limitAmount, setLimitAmount] = useState(initialLimit);
+  const [alertThresholdPct, setAlertThresholdPct] = useState(initialThreshold);
   const [errors, setErrors] = useState<BudgetFormErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -73,7 +95,7 @@ export function BudgetLimitModal({
       return;
     }
 
-    const validationErrors = validateBudgetForm(categoryId, limitAmount);
+    const validationErrors = validateBudgetForm(categoryId, limitAmount, alertThresholdPct);
     setErrors(validationErrors);
     setServerError(null);
     if (Object.keys(validationErrors).length > 0) {
@@ -86,6 +108,7 @@ export function BudgetLimitModal({
         category_id: Number(categoryId),
         month,
         limit_amount: Number(limitAmount.trim()).toFixed(2),
+        alert_threshold_pct: Number(alertThresholdPct.trim()),
       });
     } catch (error: unknown) {
       setServerError(
@@ -206,6 +229,36 @@ export function BudgetLimitModal({
               Applies monthly across all months. You can adjust your limit whenever plans change.
             </p>
             {errors.limitAmount && <p className="budget-modal__error">{errors.limitAmount}</p>}
+          </div>
+
+          <div className="budget-modal__field">
+            <label htmlFor="budget-alert-threshold">Alert Threshold (%)</label>
+            <select
+              id="budget-alert-threshold"
+              name="alertThresholdPct"
+              value={alertThresholdPct}
+              disabled={isSubmitting}
+              aria-invalid={Boolean(errors.alertThresholdPct)}
+              onChange={(event) => {
+                setAlertThresholdPct(event.target.value);
+                if (errors.alertThresholdPct) {
+                  setErrors((prev) => ({ ...prev, alertThresholdPct: undefined }));
+                }
+              }}
+            >
+              {ALERT_THRESHOLD_OPTIONS.map((pct) => (
+                <option key={pct} value={String(pct)}>
+                  {pct === 80 ? "80% (Default)" : `${pct}%`}
+                </option>
+              ))}
+            </select>
+            <p className="budget-modal__hint">
+              Show a warning when spending reaches this percentage of your monthly limit (10%
+              steps).
+            </p>
+            {errors.alertThresholdPct && (
+              <p className="budget-modal__error">{errors.alertThresholdPct}</p>
+            )}
           </div>
 
           <div className="budget-modal__footer">

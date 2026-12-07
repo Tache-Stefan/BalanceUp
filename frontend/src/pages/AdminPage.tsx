@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import { AppLayout } from "../components/layout/AppLayout";
 import { useAuth } from "../hooks/useAuth";
@@ -265,7 +265,31 @@ export function AdminPage() {
   }, [openMenu]);
 
   if (user && user.role !== "admin") {
-    return <Navigate to="/" replace />;
+    const roleDisplay =
+      user.role === "moderator" ? "Financial Advisor (Moderator)" : "Student / User";
+    return (
+      <AppLayout
+        title="Platform Administration"
+        subtitle="Role-based access control restricts administration tools to platform administrators."
+      >
+        <section className="admin-access-denied" role="alert" aria-labelledby="admin-denied-title">
+          <span className="admin-access-denied__badge">403 · Access Denied</span>
+          <h3 id="admin-denied-title" className="admin-access-denied__title">
+            Access Denied
+          </h3>
+          <p className="admin-access-denied__message">
+            You do not have permission to access the Platform Administration Control Center. Each
+            role only has access to its designated features.
+          </p>
+          <p className="admin-access-denied__role">
+            Signed in as: <strong>{roleDisplay}</strong>
+          </p>
+          <Link to="/" className="admin-btn admin-btn--primary">
+            Back to Dashboard
+          </Link>
+        </section>
+      </AppLayout>
+    );
   }
 
   const handleFilterChange = (nextTab: UserFilterTab) => {

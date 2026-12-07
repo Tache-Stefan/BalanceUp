@@ -316,22 +316,113 @@ def _compute_challenge_spending(
     return Decimal(spent or 0).quantize(Decimal("0.01"))
 
 
+def _get_challenge_net_points(db: Session, user_challenge_id: int) -> int:
+    total = db.scalar(
+        select(func.coalesce(func.sum(PointsLedger.points_delta), 0)).where(
+            PointsLedger.user_challenge_id == user_challenge_id
+        )
+    )
+    return int(total or 0)
+
+
+def _award_challenge_completion_points(
+    db: Session,
+    *,
+    user_id: int,
+    participation: UserChallenge,
+    challenge: Challenge,
+) -> None:
+    """Award challenge completion points idempotently, restoring if previously reversed."""
+    existing_completion = db.scalar(
+        select(PointsLedger).where(
+            PointsLedger.user_challenge_id == participation.id,
+            PointsLedger.reason == PointsReason.CHALLENGE_COMPLETED,
+        )
+    )
+    if existing_completion is None:
+        award_points(
+            db,
+            user_id=user_id,
+            points_delta=challenge.points_reward,
+            reason=PointsReason.CHALLENGE_COMPLETED,
+            user_challenge_id=participation.id,
+            note=f"Completed challenge: {challenge.title}",
+        )
+        return
+
+    if _get_challenge_net_points(db, participation.id) <= 0:
+        award_points(
+            db,
+            user_id=user_id,
+            points_delta=challenge.points_reward,
+            reason=PointsReason.ADMIN_ADJUSTMENT,
+            user_challenge_id=participation.id,
+            note=f"Challenge re-evaluated as completed: {challenge.title}",
+        )
+
+
+def _reverse_challenge_completion_points(
+    db: Session,
+    *,
+    user_id: int,
+    participation: UserChallenge,
+    challenge: Challenge,
+) -> None:
+    """Reverse awarded points when a completed challenge fails after transaction edits."""
+    net_points = _get_challenge_net_points(db, participation.id)
+    if net_points <= 0:
+        return
+
+    completion_entry = db.scalar(
+        select(PointsLedger)
+        .where(
+            PointsLedger.user_challenge_id == participation.id,
+            PointsLedger.reason == PointsReason.CHALLENGE_COMPLETED,
+        )
+        .order_by(PointsLedger.id.desc())
+    )
+    if completion_entry is not None:
+        existing_reversal = db.scalar(
+            select(PointsLedger.id).where(
+                PointsLedger.reversal_of_id == completion_entry.id,
+                PointsLedger.reason == PointsReason.REVERSAL,
+            )
+        )
+        if existing_reversal is None:
+            award_points(
+                db,
+                user_id=user_id,
+                points_delta=-completion_entry.points_delta,
+                reason=PointsReason.REVERSAL,
+                user_challenge_id=participation.id,
+                reversal_of_id=completion_entry.id,
+                note=f"Reversed after transaction update: {challenge.title}",
+            )
+            return
+
+    award_points(
+        db,
+        user_id=user_id,
+        points_delta=-net_points,
+        reason=PointsReason.ADMIN_ADJUSTMENT,
+        user_challenge_id=participation.id,
+        note=f"Challenge re-evaluated as failed: {challenge.title}",
+    )
+
+
 def evaluate_user_challenges(
     db: Session,
     user: User,
     *,
     now_utc: datetime | None = None,
 ) -> list[UserChallenge]:
-    """Evaluate active user challenges, settling failures/completions and awarding points/badges."""
+    """Evaluate user challenges, handling failures, completions, and transaction re-evaluations."""
     now = _ensure_utc(now_utc)
-    active_participations = list(
+    participations = list(
         db.scalars(
             select(UserChallenge)
             .options(joinedload(UserChallenge.challenge).joinedload(Challenge.category))
-            .where(
-                UserChallenge.user_id == user.id,
-                UserChallenge.status == ChallengeStatus.ACTIVE,
-            )
+            .where(UserChallenge.user_id == user.id)
             .order_by(UserChallenge.ends_at.asc(), UserChallenge.id.asc())
         )
         .unique()
@@ -341,7 +432,7 @@ def evaluate_user_challenges(
     settled: list[UserChallenge] = []
     any_completed = False
 
-    for uc in active_participations:
+    for uc in participations:
         challenge = uc.challenge
         spent = _compute_challenge_spending(
             db,
@@ -350,23 +441,52 @@ def evaluate_user_challenges(
             started_at=uc.started_at,
             ends_at=uc.ends_at,
         )
-        if spent > challenge.max_amount:
-            uc.status = ChallengeStatus.FAILED
-            uc.finished_at = now
-            settled.append(uc)
-        elif now >= _ensure_utc(uc.ends_at):
-            uc.status = ChallengeStatus.COMPLETED
-            uc.finished_at = now
-            award_points(
-                db,
-                user_id=user.id,
-                points_delta=challenge.points_reward,
-                reason=PointsReason.CHALLENGE_COMPLETED,
-                user_challenge_id=uc.id,
-                note=f"Completed challenge: {challenge.title}",
-            )
-            settled.append(uc)
-            any_completed = True
+        ends_at = _ensure_utc(uc.ends_at)
+        rule_violated = spent > challenge.max_amount
+
+        if uc.status == ChallengeStatus.ACTIVE:
+            if rule_violated:
+                uc.status = ChallengeStatus.FAILED
+                uc.finished_at = now
+                settled.append(uc)
+            elif now >= ends_at:
+                uc.status = ChallengeStatus.COMPLETED
+                uc.finished_at = now
+                _award_challenge_completion_points(
+                    db,
+                    user_id=user.id,
+                    participation=uc,
+                    challenge=challenge,
+                )
+                settled.append(uc)
+                any_completed = True
+        elif uc.status == ChallengeStatus.FAILED:
+            if not rule_violated:
+                if now >= ends_at:
+                    uc.status = ChallengeStatus.COMPLETED
+                    uc.finished_at = now
+                    _award_challenge_completion_points(
+                        db,
+                        user_id=user.id,
+                        participation=uc,
+                        challenge=challenge,
+                    )
+                    any_completed = True
+                else:
+                    uc.status = ChallengeStatus.ACTIVE
+                    uc.finished_at = None
+                settled.append(uc)
+        elif uc.status == ChallengeStatus.COMPLETED:
+            if rule_violated:
+                uc.status = ChallengeStatus.FAILED
+                uc.finished_at = now
+                _reverse_challenge_completion_points(
+                    db,
+                    user_id=user.id,
+                    participation=uc,
+                    challenge=challenge,
+                )
+                settled.append(uc)
 
     if settled:
         db.flush()

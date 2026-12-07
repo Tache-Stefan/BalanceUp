@@ -59,7 +59,7 @@ export function BudgetAlertsBanner({ alerts }: BudgetAlertsBannerProps) {
             <span
               className={`budget-alerts-banner__tag budget-alerts-banner__tag--${alert.alert_level}`}
             >
-              {alert.alert_level === "exceeded" ? "100%+" : "80%+"}
+              {alert.alert_level === "exceeded" ? "100%+" : `${alert.alert_threshold_pct ?? 80}%+`}
             </span>
             <div className="budget-alerts-banner__copy">
               <p className="budget-alerts-banner__title">{alert.title}</p>
@@ -154,7 +154,7 @@ export function BudgetAlertsBell({ alerts }: BudgetAlertsBellProps) {
 
           {alerts.length === 0 ? (
             <p className="alerts-bell__empty">
-              All configured category budgets are comfortably under 80%.
+              All configured category budgets are within their alert thresholds.
             </p>
           ) : (
             <ul className="alerts-bell__list">

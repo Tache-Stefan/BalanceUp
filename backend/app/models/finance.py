@@ -12,6 +12,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Numeric,
+    SmallInteger,
     String,
     UniqueConstraint,
     func,
@@ -124,6 +125,11 @@ class MonthlyBudget(Base):
     __tablename__ = "monthly_budgets"
     __table_args__ = (
         CheckConstraint("limit_amount > 0", name="limit_amount_positive"),
+        CheckConstraint(
+            "alert_threshold_pct >= 10 AND alert_threshold_pct <= 100 "
+            "AND alert_threshold_pct % 10 = 0",
+            name="alert_threshold_pct_range",
+        ),
         CheckConstraint("month = DATE_TRUNC('month', month)::DATE", name="month_first_day"),
         UniqueConstraint("user_id", "category_id", "month", name="ux_budget_user_category_month"),
         Index("ix_budgets_user_month", "user_id", "month"),
@@ -142,6 +148,11 @@ class MonthlyBudget(Base):
     )
     month: Mapped[date] = mapped_column(Date, nullable=False)
     limit_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    alert_threshold_pct: Mapped[int] = mapped_column(
+        SmallInteger,
+        nullable=False,
+        server_default=text("80"),
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

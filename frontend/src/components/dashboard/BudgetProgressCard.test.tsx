@@ -166,4 +166,35 @@ describe("BudgetProgressCard & BudgetAlerts", () => {
     expect(screen.getByRole("dialog", { name: "Budget alert notifications" })).toBeInTheDocument();
     expect(screen.getByText("Groceries reached 90.0% of your monthly limit")).toBeInTheDocument();
   });
+
+  it("displays custom alert threshold percentage badges when configured", () => {
+    const customSummary: DashboardBudgetSummary = {
+      ...SAMPLE_SUMMARY,
+      budgets: [
+        {
+          ...SAMPLE_SUMMARY.budgets[0],
+          alert_threshold_pct: 70,
+          percentage_used: 75,
+        },
+      ],
+      alerts: [
+        {
+          ...SAMPLE_ALERTS[1],
+          alert_threshold_pct: 70,
+          percentage_used: 75,
+          title: "Groceries reached 75.0% of your monthly limit (alert at 70%)",
+        },
+      ],
+    };
+
+    render(
+      <MemoryRouter>
+        <BudgetProgressCard budgetSummary={customSummary} />
+        <BudgetAlertsBanner alerts={customSummary.alerts} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("70% warning")).toBeInTheDocument();
+    expect(screen.getByText("70%+")).toBeInTheDocument();
+  });
 });

@@ -1,3 +1,6 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -5,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.security import create_access_token, hash_password
 from app.core.seed import DEFAULT_GLOBAL_CATEGORIES, seed_default_categories
 from app.models.enums import CategoryType, UserRole
-from app.models.finance import Category
+from app.models.finance import Category, Transaction
 from app.models.user import User
 
 
@@ -146,3 +149,140 @@ def test_seed_default_categories_is_idempotent(db_session: Session) -> None:
         db_session.scalars(select(Category).where(Category.user_id.is_(None))).all()
     )
     assert after_global_count == initial_global_count
+
+
+def test_manage_create_rename_and_toggle_personal_categories(
+    client: TestClient, db_session: Session
+) -> None:
+    owner = _create_user(db_session, email="cat-crud-owner@example.com")
+    other = _create_user(db_session, email="cat-crud-other@example.com")
+    owner_headers = _auth_headers(owner)
+    other_headers = _auth_headers(other)
+
+    # Duplicate global category name rejected (409)
+    dup_global = client.post(
+        "/api/v1/categories",
+        json={"name": "groceries", "type": "expense"},
+        headers=owner_headers,
+    )
+    assert dup_global.status_code == 409
+
+    # Create personal category -> 201
+    created_res = client.post(
+        "/api/v1/categories",
+        json={"name": "  Specialty Coffee  ", "type": "expense"},
+        headers=owner_headers,
+    )
+    assert created_res.status_code == 201
+    created = created_res.json()
+    assert created["name"] == "Specialty Coffee"
+    assert created["user_id"] == owner.id
+    assert created["is_active"] is True
+
+    # Duplicate personal category rejected (409)
+    dup_personal = client.post(
+        "/api/v1/categories",
+        json={"name": "specialty coffee", "type": "expense"},
+        headers=owner_headers,
+    )
+    assert dup_personal.status_code == 409
+
+    # Rename and deactivate personal category
+    patch_res = client.patch(
+        f"/api/v1/categories/{created['id']}",
+        json={"name": "Coffee & Tea", "is_active": False},
+        headers=owner_headers,
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["name"] == "Coffee & Tea"
+    assert patch_res.json()["is_active"] is False
+
+    # Active list hides inactive personal category, while /manage still includes it
+    active_names = {
+        item["name"] for item in client.get("/api/v1/categories", headers=owner_headers).json()
+    }
+    assert "Coffee & Tea" not in active_names
+
+    manage_names = {
+        item["name"]
+        for item in client.get("/api/v1/categories/manage", headers=owner_headers).json()
+    }
+    assert "Coffee & Tea" in manage_names
+
+    # Other user cannot modify owner's personal category (404)
+    other_patch = client.patch(
+        f"/api/v1/categories/{created['id']}",
+        json={"name": "Hacked"},
+        headers=other_headers,
+    )
+    assert other_patch.status_code == 404
+
+    # Global category cannot be modified (403)
+    global_cat = db_session.scalar(select(Category).where(Category.user_id.is_(None)).limit(1))
+    assert global_cat is not None
+    global_patch = client.patch(
+        f"/api/v1/categories/{global_cat.id}",
+        json={"name": "Renamed Global"},
+        headers=owner_headers,
+    )
+    assert global_patch.status_code == 403
+
+
+def test_delete_personal_category_and_in_use_guard(client: TestClient, db_session: Session) -> None:
+    owner = _create_user(db_session, email="cat-del-owner@example.com")
+    other = _create_user(db_session, email="cat-del-other@example.com")
+    owner_headers = _auth_headers(owner)
+    other_headers = _auth_headers(other)
+
+    unused_res = client.post(
+        "/api/v1/categories",
+        json={"name": "Unused Hobby", "type": "expense"},
+        headers=owner_headers,
+    )
+    assert unused_res.status_code == 201
+    unused_id = unused_res.json()["id"]
+
+    used_res = client.post(
+        "/api/v1/categories",
+        json={"name": "Used Books", "type": "expense"},
+        headers=owner_headers,
+    )
+    assert used_res.status_code == 201
+    used_id = used_res.json()["id"]
+
+    db_session.add(
+        Transaction(
+            user_id=owner.id,
+            category_id=used_id,
+            amount=Decimal("45.00"),
+            transaction_date=datetime.now(UTC).date(),
+            description="Textbook",
+        )
+    )
+    db_session.commit()
+
+    # Other user cannot delete owner's category (404)
+    assert (
+        client.delete(f"/api/v1/categories/{unused_id}", headers=other_headers).status_code == 404
+    )
+
+    # Global category cannot be deleted (403)
+    global_cat = db_session.scalar(select(Category).where(Category.user_id.is_(None)).limit(1))
+    assert global_cat is not None
+    assert (
+        client.delete(f"/api/v1/categories/{global_cat.id}", headers=owner_headers).status_code
+        == 403
+    )
+
+    # Category referenced by a transaction cannot be deleted (409)
+    assert client.delete(f"/api/v1/categories/{used_id}", headers=owner_headers).status_code == 409
+
+    # Unused category deletes cleanly (204)
+    assert (
+        client.delete(f"/api/v1/categories/{unused_id}", headers=owner_headers).status_code == 204
+    )
+    manage_names = {
+        item["name"]
+        for item in client.get("/api/v1/categories/manage", headers=owner_headers).json()
+    }
+    assert "Unused Hobby" not in manage_names

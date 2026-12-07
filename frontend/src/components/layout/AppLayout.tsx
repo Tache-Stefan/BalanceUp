@@ -188,6 +188,25 @@ function ControlCenterIcon() {
   );
 }
 
+function AccountIcon() {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="8" r="4" />
+      <path d="M20 21a8 8 0 0 0-16 0" />
+    </svg>
+  );
+}
+
 function SignOutIcon() {
   return (
     <svg
@@ -332,6 +351,18 @@ export function AppLayout({ title, subtitle, headerActions, children }: AppLayou
         </div>
 
         <div className="app-sidebar__footer">
+          <NavLink
+            to="/account"
+            className={({ isActive }) =>
+              `app-sidebar__nav-item app-sidebar__account-link${
+                isActive ? " app-sidebar__nav-item--active" : ""
+              }`
+            }
+          >
+            <AccountIcon />
+            <span>My Account</span>
+          </NavLink>
+
           <button type="button" className="sidebar-signout-btn" onClick={logout}>
             <SignOutIcon />
             <span>Sign out</span>
