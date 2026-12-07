@@ -18,7 +18,7 @@ function formatRoleLabel(role: UserRole): string {
     case "admin":
       return "Platform Administrator";
     case "moderator":
-      return "Financial Advisor";
+      return "Moderator";
     default:
       return "Student / User";
   }
@@ -263,11 +263,13 @@ export function AppLayout({ title, subtitle, headerActions, children }: AppLayou
               </div>
             </div>
 
-            <StreakCard
-              currentStreakDays={user?.current_streak_days}
-              lastActivityDate={user?.last_activity_date}
-              isLoading={isLoading}
-            />
+            {user?.role !== "moderator" && (
+              <StreakCard
+                currentStreakDays={user?.current_streak_days}
+                lastActivityDate={user?.last_activity_date}
+                isLoading={isLoading}
+              />
+            )}
           </section>
 
           <nav className="app-sidebar__nav" aria-label="Main navigation">
@@ -321,7 +323,9 @@ export function AppLayout({ title, subtitle, headerActions, children }: AppLayou
               }
             >
               <ChallengesIcon />
-              <span>Challenges &amp; Badges</span>
+              <span>
+                {user?.role === "moderator" ? "Challenges Management" : "Challenges & Badges"}
+              </span>
             </NavLink>
 
             <NavLink

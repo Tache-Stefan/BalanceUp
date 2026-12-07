@@ -28,13 +28,14 @@
 .challenges-create-btn {
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  padding: 0.52rem 1rem;
-  border-radius: 10px;
+  gap: 0.4rem;
+  padding: 0.65rem 1.2rem;
+  border-radius: 11px;
   border: none;
   background-color: #1b4332;
   color: #ffffff;
-  font-size: 0.86rem;
+  font-family: inherit;
+  font-size: 0.88rem;
   font-weight: 600;
   cursor: pointer;
   transition: background-color 0.15s ease;
@@ -170,7 +171,7 @@
 /* Active Quests & Monthly Routine */
 .quests-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
 }
 
@@ -225,6 +226,11 @@
   align-items: center;
   font-size: 0.82rem;
   color: #374151;
+}
+
+.quest-card__percent {
+  color: #1b4332;
+  font-weight: 700;
 }
 
 .quest-progress-bar {
@@ -318,7 +324,7 @@
 
 .catalog-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
 }
 
@@ -623,6 +629,16 @@
   padding-left: 0;
 }
 
+.gamif-btn--danger-ghost {
+  border: 1px solid #f3cfc9;
+  background-color: #fff6f5;
+  color: #b5473c;
+}
+
+.gamif-btn--danger-ghost:hover:not(:disabled) {
+  background-color: #feeae7;
+}
+
 /* Badge Detail View (matches Badge.png) */
 .badge-detail-body {
   padding: 1.75rem 1.4rem;
@@ -866,9 +882,933 @@
   color: #b91c1c;
 }
 
+/* =========================================================
+   Moderator Challenges Management View (ModeratorChallenges.png)
+   ========================================================= */
+.mod-challenges-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+}
+
+.mod-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
+}
+
+.mod-kpi-card {
+  background-color: #fcfdfc;
+  border: 1px solid #e4eae6;
+  border-radius: 14px;
+  padding: 1.25rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mod-kpi-card__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: #52615a;
+}
+
+.mod-kpi-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background-color: #2e7d52;
+  display: inline-block;
+}
+
+.mod-kpi-card__value {
+  margin: 0.1rem 0 0;
+  font-size: 1.65rem;
+  font-weight: 700;
+  color: #1b4332;
+  line-height: 1.2;
+}
+
+.mod-kpi-card__sub {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.mod-kpi-card__sub--positive {
+  color: #2e7d52;
+  font-weight: 500;
+}
+
+.mod-table-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.mod-table-section__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.mod-table-section__title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.mod-filter-tabs {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.mod-filter-tab {
+  padding: 0.36rem 0.8rem;
+  border-radius: 9999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #4b5563;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mod-filter-tab:hover {
+  background-color: #eef5f0;
+  color: #1b4332;
+}
+
+.mod-filter-tab--active {
+  background-color: #e6f0ea;
+  color: #1b4332;
+  font-weight: 600;
+}
+
+.mod-empty-card {
+  background-color: #ffffff;
+  border: 1px dashed #d1dcd5;
+  border-radius: 14px;
+  padding: 2.2rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  text-align: center;
+}
+
+.mod-empty-card__text {
+  margin: 0;
+  font-size: 0.92rem;
+  color: #6b7280;
+}
+
+.mod-table-card {
+  background-color: #ffffff;
+  border: 1px solid #e4eae6;
+  border-radius: 14px;
+  overflow: visible;
+}
+
+.mod-table-scroll {
+  overflow-x: auto;
+}
+
+.mod-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.86rem;
+}
+
+.mod-table thead th {
+  padding: 0.85rem 1.1rem;
+  background-color: #f3f6f4;
+  color: #5b6961;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-bottom: 1px solid #e7ede9;
+  white-space: nowrap;
+}
+
+.mod-table thead th:first-child {
+  border-top-left-radius: 14px;
+}
+
+.mod-table thead th:last-child {
+  border-top-right-radius: 14px;
+}
+
+.mod-table tbody tr {
+  border-bottom: 1px solid #eef2ef;
+}
+
+.mod-table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.mod-table tbody td {
+  padding: 1rem 1.1rem;
+  vertical-align: middle;
+}
+
+.mod-cell-challenge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+}
+
+.mod-cell-challenge__title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #111827;
+}
+
+.mod-category-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.16rem 0.6rem;
+  border-radius: 9999px;
+  background-color: #e7f2eb;
+  color: #1b4332;
+  font-size: 0.73rem;
+  font-weight: 600;
+}
+
+.mod-cell-dates {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  white-space: nowrap;
+}
+
+.mod-cell-dates__duration {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.mod-cell-dates__range {
+  font-size: 0.78rem;
+  color: #6b7280;
+}
+
+.mod-cell-opens {
+  font-weight: 500;
+  color: #374151;
+  white-space: nowrap;
+}
+
+.mod-cell-participants {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.mod-cell-participants__count {
+  font-weight: 600;
+  color: #1f2937;
+  white-space: nowrap;
+}
+
+.mod-avatar-stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.mod-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  font-size: 0.64rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: -6px;
+}
+
+.mod-avatar:first-child {
+  margin-left: 0;
+}
+
+.mod-avatar--sage {
+  background-color: #d7e8dd;
+  color: #1b4332;
+}
+
+.mod-avatar--sand {
+  background-color: #efe2cf;
+  color: #7c4a15;
+}
+
+.mod-avatar--slate {
+  background-color: #dde6ee;
+  color: #2b4c65;
+}
+
+.mod-cell-muted {
+  color: #6b7280;
+  font-size: 0.83rem;
+}
+
+.mod-cell-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  min-width: 128px;
+}
+
+.mod-cell-progress__good {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #1b4332;
+}
+
+.mod-dual-bar {
+  display: flex;
+  width: 124px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #e6ece8;
+  overflow: hidden;
+  gap: 2px;
+}
+
+.mod-dual-bar__good {
+  display: block;
+  height: 100%;
+  background-color: #236c47;
+}
+
+.mod-dual-bar__fail {
+  display: block;
+  height: 100%;
+  background-color: #d97969;
+}
+
+.mod-cell-progress__fail {
+  font-size: 0.76rem;
+  color: #b85d50;
+}
+
+.mod-cell-reward {
+  font-weight: 700;
+  color: #1f2937;
+  white-space: nowrap;
+}
+
+.mod-status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.7rem;
+  border-radius: 9999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mod-status-pill--active {
+  background-color: #e7f4ec;
+  color: #1b4332;
+}
+
+.mod-status-pill--upcoming {
+  background-color: #fdf0dc;
+  color: #9a5b13;
+}
+
+.mod-status-pill--completed {
+  background-color: #f0f2f1;
+  color: #52606d;
+}
+
+.mod-cell-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+.mod-cell-actions__row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.mod-action-link {
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: #5b6961;
+  cursor: pointer;
+}
+
+.mod-action-link:hover:not(:disabled) {
+  text-decoration: underline;
+  color: #1b4332;
+}
+
+.mod-action-link--primary {
+  font-weight: 600;
+  color: #1b4332;
+}
+
+.mod-action-link--danger {
+  color: #b5544a;
+  font-size: 0.8rem;
+}
+
+.mod-action-link--danger:hover:not(:disabled) {
+  color: #991b1b;
+}
+
+.mod-more-wrap {
+  position: relative;
+}
+
+.mod-more-btn {
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0.15rem 0.35rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.mod-more-btn:hover {
+  background-color: #eef3ef;
+  color: #1b4332;
+}
+
+.mod-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 148px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8e4;
+  border-radius: 10px;
+  box-shadow: 0 10px 25px rgba(17, 24, 39, 0.12);
+  padding: 0.35rem;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+}
+
+.mod-more-menu button {
+  border: none;
+  background: transparent;
+  text-align: left;
+  padding: 0.45rem 0.65rem;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  color: #374151;
+  cursor: pointer;
+}
+
+.mod-more-menu button:hover:not(:disabled) {
+  background-color: #f3f7f4;
+  color: #1b4332;
+}
+
+.mod-more-menu__danger {
+  color: #b5473c !important;
+}
+
+.mod-more-menu__danger:hover:not(:disabled) {
+  background-color: #fef2f2 !important;
+}
+
+/* =========================================================
+   Create / Edit Periodic Challenge Modal (ModeratorChallengesModal.png)
+   ========================================================= */
+.gamif-modal--periodic {
+  max-width: 540px;
+  border-radius: 18px;
+  background-color: #fcfdfc;
+}
+
+.periodic-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.5rem 1.65rem 0.4rem;
+}
+
+.periodic-modal__title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #1b4332;
+  letter-spacing: -0.01em;
+}
+
+.periodic-modal__subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.88rem;
+  color: #64746b;
+}
+
+.periodic-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.periodic-form__body {
+  padding: 1rem 1.65rem 1.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.periodic-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.periodic-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.periodic-field label,
+.periodic-field__group-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #1f2e26;
+}
+
+.periodic-input,
+.periodic-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid #dbe2de;
+  background-color: #f8faf8;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: #1f2937;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.periodic-input::placeholder,
+.periodic-textarea::placeholder {
+  color: #8c9690;
+}
+
+.periodic-input:focus,
+.periodic-textarea:focus {
+  outline: none;
+  border-color: #1b4332;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(27, 67, 50, 0.12);
+}
+
+.periodic-textarea {
+  resize: vertical;
+  min-height: 82px;
+}
+
+.periodic-select-wrap,
+.periodic-date-wrap,
+.periodic-reward-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid #dbe2de;
+  background-color: #f8faf8;
+  padding: 0 0.85rem;
+  gap: 0.55rem;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.periodic-select-wrap:focus-within,
+.periodic-date-wrap:focus-within,
+.periodic-reward-wrap:focus-within {
+  border-color: #1b4332;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(27, 67, 50, 0.12);
+}
+
+.periodic-input-icon {
+  color: #2d3a33;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.periodic-input-icon--green {
+  color: #1b4332;
+}
+
+.periodic-select {
+  appearance: none;
+  border: none;
+  background: transparent;
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.9rem;
+  color: #1f2937;
+  padding: 0.65rem 1.25rem 0.65rem 0;
+  cursor: pointer;
+}
+
+.periodic-select:focus {
+  outline: none;
+}
+
+.periodic-chevron {
+  position: absolute;
+  right: 0.85rem;
+  color: #6b7280;
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.periodic-stepper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 0.75rem 0 0.9rem;
+  border-radius: 12px;
+  border: 1px solid #dbe2de;
+  background-color: #f8faf8;
+}
+
+.periodic-stepper__display {
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #1f2937;
+}
+
+.periodic-stepper__sr-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.periodic-stepper__controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.periodic-stepper__btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #4b5563;
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.periodic-stepper__btn:hover:not(:disabled) {
+  background-color: #e6efe9;
+  color: #1b4332;
+}
+
+.periodic-stepper__btn--plus {
+  color: #1b4332;
+}
+
+.periodic-stepper__btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.periodic-date-wrap {
+  cursor: pointer;
+}
+
+.periodic-date-text {
+  font-size: 0.9rem;
+  color: #1f2937;
+  padding-right: 1.25rem;
+}
+
+.periodic-date-native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.periodic-helper {
+  margin: 0.1rem 0 0;
+  font-size: 0.78rem;
+  color: #6b7280;
+}
+
+.periodic-reward-input {
+  border: none;
+  background: transparent;
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: #1f2937;
+  padding: 0.65rem 0;
+}
+
+.periodic-reward-input:focus {
+  outline: none;
+}
+
+.periodic-reward-suffix {
+  font-size: 0.86rem;
+  color: #6b7280;
+  flex-shrink: 0;
+}
+
+.periodic-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding: 1.05rem 1.65rem 1.35rem;
+  border-top: 1px solid #e7ece8;
+}
+
+.periodic-modal__footer-note {
+  font-size: 0.8rem;
+  color: #6b7280;
+}
+
+.periodic-btn {
+  padding: 0.62rem 1.25rem;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.periodic-btn--cancel {
+  border: 1px solid #d5ddd8;
+  background-color: #ffffff;
+  color: #1b4332;
+}
+
+.periodic-btn--cancel:hover:not(:disabled) {
+  background-color: #f3f7f4;
+}
+
+.periodic-btn--launch {
+  border: none;
+  background-color: #1b4332;
+  color: #ffffff;
+}
+
+.periodic-btn--launch:hover:not(:disabled) {
+  background-color: #143326;
+}
+
+.periodic-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* =========================================================
+   Challenge Details Modal
+   ========================================================= */
+.gamif-modal--details {
+  max-width: 640px;
+}
+
+.challenge-details-body {
+  padding: 1.2rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.challenge-details__loading,
+.challenge-details__empty {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #6b7280;
+}
+
+.challenge-details__meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.challenge-details__meta-card {
+  padding: 0.8rem 0.95rem;
+  border-radius: 11px;
+  background-color: #f6f9f7;
+  border: 1px solid #e4ece7;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.3rem;
+}
+
+.challenge-details__meta-card strong {
+  font-size: 0.86rem;
+  color: #111827;
+}
+
+.challenge-details__meta-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #6b7280;
+}
+
+.challenge-details__rule {
+  padding: 0.85rem 1rem;
+  border-radius: 11px;
+  background-color: #f9fbfa;
+  border: 1px solid #e6ece8;
+}
+
+.challenge-details__rule p {
+  margin: 0.3rem 0 0;
+  font-size: 0.88rem;
+  color: #374151;
+  line-height: 1.45;
+}
+
+.challenge-details__participants {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.challenge-details__section-title {
+  margin: 0;
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.challenge-details__table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e6ece8;
+  border-radius: 11px;
+}
+
+.challenge-details__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+}
+
+.challenge-details__table th {
+  padding: 0.6rem 0.8rem;
+  background-color: #f4f7f5;
+  color: #5b6961;
+  font-weight: 600;
+  text-align: left;
+  border-bottom: 1px solid #e6ece8;
+}
+
+.challenge-details__table td {
+  padding: 0.65rem 0.8rem;
+  border-bottom: 1px solid #eef2ef;
+}
+
+.challenge-details__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.challenge-details__student {
+  display: flex;
+  flex-direction: column;
+}
+
+.challenge-details__student span {
+  font-size: 0.75rem;
+  color: #6b7280;
+}
+
+.participant-status {
+  display: inline-flex;
+  padding: 0.16rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.participant-status--active {
+  background-color: #e7f4ec;
+  color: #1b4332;
+}
+
+.participant-status--completed {
+  background-color: #dff2e6;
+  color: #14532d;
+}
+
+.participant-status--failed {
+  background-color: #fdebe8;
+  color: #b5473c;
+}
+
+@media (max-width: 1080px) {
+  .quests-grid,
+  .catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 768px) {
+  .quests-grid,
+  .catalog-grid,
   .badges-grid,
-  .gamif-form__row {
+  .mod-kpi-grid,
+  .gamif-form__row,
+  .periodic-row,
+  .challenge-details__meta-grid {
     grid-template-columns: 1fr;
   }
 }

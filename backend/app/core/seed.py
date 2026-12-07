@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -12,13 +12,14 @@ from app.models.enums import (
     ArticleStatus,
     BadgeCriteria,
     CategoryType,
+    ChallengeStatus,
     ConsultationStatus,
     PaymentStatus,
     UserRole,
     VerificationStatus,
 )
 from app.models.finance import Category
-from app.models.gamification import Badge
+from app.models.gamification import Badge, Challenge, UserChallenge
 from app.models.user import ModeratorProfile, User
 
 DEFAULT_GLOBAL_CATEGORIES: tuple[tuple[str, CategoryType], ...] = (
@@ -530,19 +531,174 @@ def seed_default_advisors(db: Session) -> int:
     return inserted_profiles
 
 
+def seed_default_challenges(db: Session) -> int:
+    """Insert starter periodic challenges for the default moderator idempotently."""
+    moderator = db.scalar(select(User).where(func.lower(User.email) == "moderator@balanceup.app"))
+    if moderator is None:
+        return 0
+
+    existing_titles = set(db.scalars(select(func.lower(Challenge.title))).all())
+    categories = {
+        cat.name.lower(): cat.id
+        for cat in db.scalars(
+            select(Category).where(
+                Category.user_id.is_(None),
+                Category.type == CategoryType.EXPENSE,
+            )
+        ).all()
+    }
+    now = datetime.now(UTC)
+    today = now.date()
+
+    starter_challenges = (
+        {
+            "title": "7 Days Without Food Delivery",
+            "description": "No food delivery expenses logged for 7 days. Cook at home and save!",
+            "category_name": "Food Delivery & Dining",
+            "max_amount": Decimal("0.00"),
+            "duration_days": 7,
+            "available_from": today - timedelta(days=3),
+            "available_until": today + timedelta(days=14),
+            "points_reward": 20,
+            "is_active": True,
+        },
+        {
+            "title": "Zero-Impulse Week",
+            "description": "Limit shopping expenses to zero non-essential items for 7 days.",
+            "category_name": "Shopping",
+            "max_amount": Decimal("0.00"),
+            "duration_days": 7,
+            "available_from": today - timedelta(days=2),
+            "available_until": today + timedelta(days=14),
+            "points_reward": 20,
+            "is_active": True,
+        },
+        {
+            "title": "Save 10% on Weekend Leisure",
+            "description": "Keep entertainment expenses under 100 RON over the next 3 days.",
+            "category_name": "Entertainment",
+            "max_amount": Decimal("100.00"),
+            "duration_days": 3,
+            "available_from": today - timedelta(days=1),
+            "available_until": today + timedelta(days=10),
+            "points_reward": 20,
+            "is_active": True,
+        },
+        {
+            "title": "Budget Guardian",
+            "description": "Stay under 100% on all set category budgets this month.",
+            "category_name": None,
+            "max_amount": Decimal("1500.00"),
+            "duration_days": 30,
+            "available_from": today - timedelta(days=35),
+            "available_until": today - timedelta(days=4),
+            "points_reward": 50,
+            "is_active": False,
+        },
+    )
+
+    inserted = 0
+    created_map: dict[str, Challenge] = {}
+    for item in starter_challenges:
+        title = str(item["title"])
+        if title.lower() in existing_titles:
+            continue
+        cat_name = item["category_name"]
+        category_id = categories.get(str(cat_name).lower()) if cat_name is not None else None
+        challenge = Challenge(
+            created_by=moderator.id,
+            title=title,
+            description=str(item["description"]),
+            category_id=category_id,
+            max_amount=item["max_amount"],
+            duration_days=int(item["duration_days"]),
+            available_from=item["available_from"],
+            available_until=item["available_until"],
+            points_reward=int(item["points_reward"]),
+            is_active=bool(item["is_active"]),
+        )
+        db.add(challenge)
+        db.flush()
+        created_map[title] = challenge
+        inserted += 1
+
+    if created_map:
+        students = list(
+            db.scalars(
+                select(User).where(
+                    func.lower(User.email).in_(
+                        [
+                            "andrei.m@balanceup.app",
+                            "ioana.t@balanceup.app",
+                            "simona.v@balanceup.app",
+                        ]
+                    )
+                )
+            ).all()
+        )
+        food_ch = created_map.get("7 Days Without Food Delivery")
+        if food_ch is not None and len(students) >= 2:
+            db.add(
+                UserChallenge(
+                    user_id=students[0].id,
+                    challenge_id=food_ch.id,
+                    started_at=now - timedelta(days=2),
+                    ends_at=now + timedelta(days=5),
+                    status=ChallengeStatus.ACTIVE,
+                )
+            )
+            db.add(
+                UserChallenge(
+                    user_id=students[1].id,
+                    challenge_id=food_ch.id,
+                    started_at=now - timedelta(days=2),
+                    ends_at=now + timedelta(days=5),
+                    status=ChallengeStatus.FAILED,
+                    finished_at=now - timedelta(days=1),
+                )
+            )
+        guardian_ch = created_map.get("Budget Guardian")
+        if guardian_ch is not None and len(students) >= 3:
+            db.add(
+                UserChallenge(
+                    user_id=students[0].id,
+                    challenge_id=guardian_ch.id,
+                    started_at=now - timedelta(days=34),
+                    ends_at=now - timedelta(days=4),
+                    status=ChallengeStatus.COMPLETED,
+                    finished_at=now - timedelta(days=4),
+                )
+            )
+            db.add(
+                UserChallenge(
+                    user_id=students[2].id,
+                    challenge_id=guardian_ch.id,
+                    started_at=now - timedelta(days=34),
+                    ends_at=now - timedelta(days=4),
+                    status=ChallengeStatus.FAILED,
+                    finished_at=now - timedelta(days=10),
+                )
+            )
+
+    db.flush()
+    return inserted
+
+
 def main() -> None:
-    """Seed default categories, badges, test accounts, starter articles, and advisors."""
+    """Seed default categories, badges, users, starter articles, advisors, and challenges."""
     with SessionLocal() as db:
         inserted_categories = seed_default_categories(db)
         inserted_badges = seed_default_badges(db)
         inserted_users = seed_default_users(db)
         inserted_articles = seed_default_articles(db)
         inserted_advisors = seed_default_advisors(db)
+        inserted_challenges = seed_default_challenges(db)
         db.commit()
     print(
         f"Seeded {inserted_categories} default global categories, "
         f"{inserted_badges} default badges, {inserted_users} default users, "
-        f"{inserted_articles} default articles, and {inserted_advisors} advisor profiles."
+        f"{inserted_articles} default articles, {inserted_advisors} advisor profiles, "
+        f"and {inserted_challenges} starter challenges."
     )
 
 

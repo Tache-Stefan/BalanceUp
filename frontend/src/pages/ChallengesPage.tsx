@@ -1,14 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { ChallengeDetailsModal } from "../components/gamification/ChallengeDetailsModal";
 import { CreateChallengeModal } from "../components/gamification/CreateChallengeModal";
 import { MilestonesModal } from "../components/gamification/MilestonesModal";
+import { ModeratorChallengesView } from "../components/gamification/ModeratorChallengesView";
 import { AppLayout } from "../components/layout/AppLayout";
 import { useAuth } from "../hooks/useAuth";
 import { getExpenseCategories } from "../services/budgetService";
 import {
   createChallenge,
+  deleteChallenge,
+  endChallengeEarly,
   getGamificationOverview,
+  getManagedChallengeDetail,
+  getModeratorChallengesOverview,
   joinChallenge,
+  updateChallenge,
 } from "../services/gamificationService";
 import type { CategoryItem } from "../types/budget";
 import type {
@@ -16,12 +23,18 @@ import type {
   ChallengeCreatePayload,
   ChallengeFilterTag,
   ChallengeItem,
+  ChallengeUpdatePayload,
   GamificationOverview,
+  ManagedChallengeDetail,
+  ManagedChallengeItem,
+  ManagedChallengeStatus,
+  ModeratorChallengesOverview,
   UserChallengeItem,
 } from "../types/gamification";
 import "./ChallengesPage.css";
 
 type CatalogTab = "all" | ChallengeFilterTag;
+type ModeratorTab = "all" | ManagedChallengeStatus;
 
 const CATALOG_TABS: { id: CatalogTab; label: string }[] = [
   { id: "all", label: "All" },
@@ -90,7 +103,7 @@ function ShieldIcon() {
   );
 }
 
-function CalendarCheckIcon() {
+function DocumentUploadIcon() {
   return (
     <svg
       width="18"
@@ -103,11 +116,10 @@ function CalendarCheckIcon() {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <rect x="3" y="4" width="18" height="18" rx="2" />
-      <line x1="16" y1="2" x2="16" y2="6" />
-      <line x1="8" y1="2" x2="8" y2="6" />
-      <line x1="3" y1="10" x2="21" y2="10" />
-      <path d="m9 16 2 2 4-4" />
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <path d="M12 18v-6" />
+      <path d="m9 15 3-3 3 3" />
     </svg>
   );
 }
@@ -128,6 +140,47 @@ function BagIcon() {
       <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
       <line x1="3" y1="6" x2="21" y2="6" />
       <path d="M16 10a4 4 0 0 1-8 0" />
+    </svg>
+  );
+}
+
+function ChefHatIcon() {
+  return (
+    <svg
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6 13.87A4 4 0 0 1 7.41 6a5.11 5.11 0 0 1 1.05-1.54 5 5 0 0 1 7.08 0A5.11 5.11 0 0 1 16.59 6 4 4 0 0 1 18 13.87V21H6Z" />
+      <line x1="6" y1="17" x2="18" y2="17" />
+    </svg>
+  );
+}
+
+function CoffeeCupIcon() {
+  return (
+    <svg
+      width="19"
+      height="19"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.85"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M17 8h1a4 4 0 1 1 0 8h-1" />
+      <path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z" />
+      <line x1="6" y1="2" x2="6" y2="4" />
+      <line x1="10" y1="2" x2="10" y2="4" />
+      <line x1="14" y1="2" x2="14" y2="4" />
     </svg>
   );
 }
@@ -220,12 +273,27 @@ function getTierDisplayName(badge: BadgeProgressItem): string {
   return "Gold";
 }
 
-function ChallengeTagIcon({ tag }: { tag: ChallengeFilterTag }) {
+function ChallengeQuestIcon({
+  title,
+  categoryName,
+  tag,
+}: {
+  title: string;
+  categoryName: string | null;
+  tag: ChallengeFilterTag;
+}) {
+  const hay = `${title} ${categoryName ?? ""}`.toLowerCase();
+  if (hay.includes("food") || hay.includes("delivery") || hay.includes("dining")) {
+    return <ChefHatIcon />;
+  }
+  if (hay.includes("weekend") || hay.includes("leisure") || hay.includes("coffee")) {
+    return <CoffeeCupIcon />;
+  }
   if (tag === "budgeting") {
     return <ShieldIcon />;
   }
   if (tag === "monthly") {
-    return <CalendarCheckIcon />;
+    return <DocumentUploadIcon />;
   }
   return <BagIcon />;
 }
@@ -234,18 +302,32 @@ export function ChallengesPage() {
   const { user, refreshUser } = useAuth();
   const isModerator = user?.role === "moderator";
 
+  // Student view state
   const [overview, setOverview] = useState<GamificationOverview | null>(null);
-  const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [activeTab, setActiveTab] = useState<CatalogTab>("all");
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
   const [joiningId, setJoiningId] = useState<number | null>(null);
-
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isMilestonesOpen, setIsMilestonesOpen] = useState(false);
   const [selectedBadge, setSelectedBadge] = useState<BadgeProgressItem | null>(null);
 
+  // Moderator view state
+  const [modOverview, setModOverview] = useState<ModeratorChallengesOverview | null>(null);
+  const [modTab, setModTab] = useState<ModeratorTab>("all");
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editingChallenge, setEditingChallenge] = useState<ManagedChallengeItem | null>(null);
+  const [endingId, setEndingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  // Moderator detail modal state
+  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+  const [detailData, setDetailData] = useState<ManagedChallengeDetail | null>(null);
+  const [isDetailLoading, setIsDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+
+  // Shared loading/error state
+  const [isLoading, setIsLoading] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
 
   const reloadData = useCallback(() => {
@@ -258,22 +340,34 @@ export function ChallengesPage() {
     let cancelled = false;
 
     async function fetchAll() {
+      setIsLoading(true);
+      setErrorMessage(null);
       try {
-        const overviewData = await getGamificationOverview();
-        if (cancelled) {
-          return;
-        }
-        setOverview(overviewData);
         if (isModerator) {
-          const expenseCats = await getExpenseCategories();
-          if (!cancelled) {
-            setCategories(expenseCats);
+          const [managedData, expenseCats] = await Promise.all([
+            getModeratorChallengesOverview(),
+            getExpenseCategories(),
+          ]);
+          if (cancelled) {
+            return;
           }
+          setModOverview(managedData);
+          setCategories(expenseCats);
+        } else {
+          const overviewData = await getGamificationOverview();
+          if (cancelled) {
+            return;
+          }
+          setOverview(overviewData);
         }
       } catch (error: unknown) {
         if (!cancelled) {
           setErrorMessage(
-            error instanceof Error ? error.message : "Unable to load challenges and badges.",
+            error instanceof Error
+              ? error.message
+              : isModerator
+                ? "Unable to load challenges management dashboard."
+                : "Unable to load challenges and badges.",
           );
         }
       } finally {
@@ -289,6 +383,7 @@ export function ChallengesPage() {
     };
   }, [isModerator, refreshTick]);
 
+  // Student actions
   const handleJoinChallenge = async (challenge: ChallengeItem) => {
     if (joiningId !== null) {
       return;
@@ -309,13 +404,6 @@ export function ChallengesPage() {
     }
   };
 
-  const handleCreateChallenge = async (payload: ChallengeCreatePayload) => {
-    await createChallenge(payload);
-    setIsCreateModalOpen(false);
-    const updatedOverview = await getGamificationOverview();
-    setOverview(updatedOverview);
-  };
-
   const openAllMilestones = () => {
     setSelectedBadge(null);
     setIsMilestonesOpen(true);
@@ -326,6 +414,173 @@ export function ChallengesPage() {
     setIsMilestonesOpen(true);
   };
 
+  // Moderator actions
+  const openCreateModal = () => {
+    setEditingChallenge(null);
+    setIsCreateModalOpen(true);
+  };
+
+  const openEditModal = (challenge: ManagedChallengeItem) => {
+    setIsDetailsOpen(false);
+    setEditingChallenge(challenge);
+    setIsCreateModalOpen(true);
+  };
+
+  const handleCreateChallenge = async (payload: ChallengeCreatePayload) => {
+    await createChallenge(payload);
+    setIsCreateModalOpen(false);
+    setEditingChallenge(null);
+    const updated = await getModeratorChallengesOverview();
+    setModOverview(updated);
+  };
+
+  const handleUpdateChallenge = async (challengeId: number, payload: ChallengeUpdatePayload) => {
+    await updateChallenge(challengeId, payload);
+    setIsCreateModalOpen(false);
+    setEditingChallenge(null);
+    const updated = await getModeratorChallengesOverview();
+    setModOverview(updated);
+  };
+
+  const handleViewDetails = async (challenge: ManagedChallengeItem) => {
+    setIsDetailsOpen(true);
+    setIsDetailLoading(true);
+    setDetailError(null);
+    setDetailData(null);
+    try {
+      const detail = await getManagedChallengeDetail(challenge.id);
+      setDetailData(detail);
+    } catch (error: unknown) {
+      setDetailError(error instanceof Error ? error.message : "Unable to load challenge details.");
+    } finally {
+      setIsDetailLoading(false);
+    }
+  };
+
+  const handleEndEarly = async (challenge: ManagedChallengeItem) => {
+    if (endingId !== null) {
+      return;
+    }
+    setEndingId(challenge.id);
+    setActionError(null);
+    try {
+      await endChallengeEarly(challenge.id);
+      const updated = await getModeratorChallengesOverview();
+      setModOverview(updated);
+      if (isDetailsOpen && detailData?.id === challenge.id) {
+        const refreshedDetail = await getManagedChallengeDetail(challenge.id);
+        setDetailData(refreshedDetail);
+      }
+    } catch (error: unknown) {
+      setActionError(
+        error instanceof Error ? error.message : "Could not end this challenge early.",
+      );
+    } finally {
+      setEndingId(null);
+    }
+  };
+
+  const handleDeleteChallenge = async (challenge: ManagedChallengeItem) => {
+    if (deletingId !== null) {
+      return;
+    }
+    setDeletingId(challenge.id);
+    setActionError(null);
+    try {
+      await deleteChallenge(challenge.id);
+      const updated = await getModeratorChallengesOverview();
+      setModOverview(updated);
+    } catch (error: unknown) {
+      setActionError(error instanceof Error ? error.message : "Could not delete this challenge.");
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  // Moderator Layout
+  if (isModerator) {
+    const moderatorHeaderActions = (
+      <button type="button" className="challenges-create-btn" onClick={openCreateModal}>
+        + Create New Challenge
+      </button>
+    );
+
+    return (
+      <AppLayout
+        title="Challenges Management"
+        subtitle="Create, monitor, and manage financial habit challenges for students."
+        headerActions={moderatorHeaderActions}
+      >
+        {isLoading && (
+          <div className="challenges-state-card" role="status">
+            Loading your challenges management dashboard...
+          </div>
+        )}
+
+        {!isLoading && errorMessage && (
+          <div className="challenges-state-card challenges-state-card--error" role="alert">
+            <p>{errorMessage}</p>
+            <button type="button" className="gamif-btn gamif-btn--primary" onClick={reloadData}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {!isLoading && !errorMessage && modOverview && (
+          <ModeratorChallengesView
+            overview={modOverview}
+            activeTab={modTab}
+            onTabChange={setModTab}
+            actionError={actionError}
+            endingId={endingId}
+            deletingId={deletingId}
+            onViewDetails={(challenge) => void handleViewDetails(challenge)}
+            onEdit={openEditModal}
+            onEndEarly={(challenge) => void handleEndEarly(challenge)}
+            onDelete={(challenge) => void handleDeleteChallenge(challenge)}
+            onOpenCreate={openCreateModal}
+          />
+        )}
+
+        <CreateChallengeModal
+          isOpen={isCreateModalOpen}
+          categories={categories}
+          editingChallenge={editingChallenge}
+          onClose={() => {
+            setIsCreateModalOpen(false);
+            setEditingChallenge(null);
+          }}
+          onCreate={handleCreateChallenge}
+          onUpdate={handleUpdateChallenge}
+        />
+
+        <ChallengeDetailsModal
+          isOpen={isDetailsOpen}
+          detail={detailData}
+          isLoading={isDetailLoading}
+          errorMessage={detailError}
+          onClose={() => {
+            setIsDetailsOpen(false);
+            setDetailData(null);
+            setDetailError(null);
+          }}
+          onEdit={() => {
+            if (detailData) {
+              openEditModal(detailData);
+            }
+          }}
+          onEndEarly={() => {
+            if (detailData) {
+              void handleEndEarly(detailData);
+            }
+          }}
+          isEnding={detailData !== null && endingId === detailData.id}
+        />
+      </AppLayout>
+    );
+  }
+
+  // Student / Regular User Layout
   const streakDays = overview?.current_streak_days ?? user?.current_streak_days ?? 0;
   const totalPoints = overview?.total_points ?? 0;
 
@@ -339,15 +594,6 @@ export function ChallengesPage() {
         <TrophyIcon size={16} />
         <span>{totalPoints} Points</span>
       </span>
-      {isModerator && (
-        <button
-          type="button"
-          className="challenges-create-btn"
-          onClick={() => setIsCreateModalOpen(true)}
-        >
-          + Create Challenge
-        </button>
-      )}
     </div>
   );
 
@@ -377,7 +623,11 @@ export function ChallengesPage() {
       <article key={challenge.id} className="quest-card">
         <div className="quest-card__top">
           <span className="quest-card__icon">
-            <ChallengeTagIcon tag={challenge.filter_tag} />
+            <ChallengeQuestIcon
+              title={challenge.title}
+              categoryName={challenge.category_name}
+              tag={challenge.filter_tag}
+            />
           </span>
           <div className="quest-card__heading">
             <h4 className="quest-card__title">{challenge.title}</h4>
@@ -392,7 +642,9 @@ export function ChallengesPage() {
           <span>
             Day {challenge.elapsed_days} / {challenge.duration_days} completed
           </span>
-          <strong>{Math.round(challenge.progress_percentage)}%</strong>
+          <strong className="quest-card__percent">
+            {Math.round(challenge.progress_percentage)}%
+          </strong>
         </div>
 
         <div className="quest-progress-bar" aria-hidden="true">
@@ -499,7 +751,7 @@ export function ChallengesPage() {
                 <article className="quest-card quest-card--routine">
                   <div className="quest-card__top">
                     <span className="quest-card__icon">
-                      <CalendarCheckIcon />
+                      <DocumentUploadIcon />
                     </span>
                     <div className="quest-card__heading">
                       <h4 className="quest-card__title">Monthly Budget Champion</h4>
@@ -572,7 +824,11 @@ export function ChallengesPage() {
                       <div className="catalog-card__header">
                         <div className="catalog-card__title-wrap">
                           <span className="catalog-card__icon">
-                            <ChallengeTagIcon tag={challenge.filter_tag} />
+                            <ChallengeQuestIcon
+                              title={challenge.title}
+                              categoryName={challenge.category_name}
+                              tag={challenge.filter_tag}
+                            />
                           </span>
                           <h4 className="catalog-card__title">{challenge.title}</h4>
                         </div>
@@ -669,15 +925,6 @@ export function ChallengesPage() {
           setSelectedBadge(null);
         }}
       />
-
-      {isModerator && (
-        <CreateChallengeModal
-          isOpen={isCreateModalOpen}
-          categories={categories}
-          onClose={() => setIsCreateModalOpen(false)}
-          onCreate={handleCreateChallenge}
-        />
-      )}
     </AppLayout>
   );
 }
