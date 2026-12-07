@@ -3,11 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setToken } from "../utils/tokenStorage";
 import {
   createChallenge,
+  deleteChallenge,
+  endChallengeEarly,
   getGamificationBadges,
   getGamificationOverview,
   getGamificationPoints,
+  getManagedChallengeDetail,
+  getModeratorChallengesOverview,
   joinChallenge,
   listChallenges,
+  updateChallenge,
 } from "./gamificationService";
 
 describe("gamificationService", () => {
@@ -129,6 +134,59 @@ describe("gamificationService", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "http://localhost:8000/api/v1/gamification/points?limit=25&offset=0",
       expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("supports moderator challenge management endpoints", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ summary: {}, challenges: [], id: 7 }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getModeratorChallengesOverview();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/challenges/manage",
+      expect.objectContaining({ method: "GET" }),
+    );
+
+    await getModeratorChallengesOverview("active");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/challenges/manage?status=active",
+      expect.objectContaining({ method: "GET" }),
+    );
+
+    await getManagedChallengeDetail(7);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/challenges/7/manage",
+      expect.objectContaining({ method: "GET" }),
+    );
+
+    await updateChallenge(7, { title: "Updated Title", points_reward: 40 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/challenges/7",
+      expect.objectContaining({
+        method: "PATCH",
+        body: JSON.stringify({ title: "Updated Title", points_reward: 40 }),
+      }),
+    );
+
+    await endChallengeEarly(7);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/challenges/7/end",
+      expect.objectContaining({ method: "POST" }),
+    );
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 204,
+      text: async () => "",
+    });
+    await deleteChallenge(7);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/challenges/7",
+      expect.objectContaining({ method: "DELETE" }),
     );
   });
 });

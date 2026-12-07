@@ -404,3 +404,204 @@ def test_streak_badge_unlocks_immediately_and_overview_payload(
         select(PointsLedger).where(PointsLedger.user_id == user.id)
     ).all()
     assert len(ledger_count) == 1
+
+
+def test_moderator_challenges_management_overview_detail_edit_end_and_delete(
+    client: TestClient, db_session: Session
+) -> None:
+    moderator = _create_user(db_session, email="mod-manage@example.com", role=UserRole.MODERATOR)
+    other_moderator = _create_user(
+        db_session, email="mod-other@example.com", role=UserRole.MODERATOR
+    )
+    student_a = _create_user(db_session, email="student-a@example.com", role=UserRole.USER)
+    student_b = _create_user(db_session, email="student-b@example.com", role=UserRole.USER)
+    food_cat = _get_global_category(db_session, "Food Delivery & Dining", CategoryType.EXPENSE)
+    shopping_cat = _get_global_category(db_session, "Shopping", CategoryType.EXPENSE)
+
+    now = datetime.now(UTC)
+    today = now.date()
+
+    # Regular user cannot access moderator management endpoints
+    assert (
+        client.get("/api/v1/challenges/manage", headers=_auth_headers(student_a)).status_code == 403
+    )
+
+    active_ch = Challenge(
+        created_by=moderator.id,
+        title="7 Days Without Food Delivery",
+        description="No food delivery expenses for 7 days.",
+        category_id=food_cat.id,
+        max_amount=Decimal("0.00"),
+        duration_days=7,
+        available_from=today - timedelta(days=2),
+        available_until=today + timedelta(days=5),
+        points_reward=20,
+        is_active=True,
+    )
+    upcoming_ch = Challenge(
+        created_by=moderator.id,
+        title="No Coffee Shop Week",
+        description="Upcoming budgeting habit quest.",
+        category_id=None,
+        max_amount=Decimal("0.00"),
+        duration_days=7,
+        available_from=today + timedelta(days=5),
+        available_until=today + timedelta(days=12),
+        points_reward=20,
+        is_active=True,
+    )
+    completed_ch = Challenge(
+        created_by=moderator.id,
+        title="Budget Guardian",
+        description="Stay under budget.",
+        category_id=None,
+        max_amount=Decimal("1000.00"),
+        duration_days=30,
+        available_from=today - timedelta(days=35),
+        available_until=today - timedelta(days=5),
+        points_reward=50,
+        is_active=False,
+    )
+    other_mod_ch = Challenge(
+        created_by=other_moderator.id,
+        title="Other Moderator Challenge",
+        description="Should not appear in moderator's list.",
+        category_id=shopping_cat.id,
+        max_amount=Decimal("0.00"),
+        duration_days=7,
+        available_from=today,
+        available_until=today + timedelta(days=7),
+        points_reward=20,
+        is_active=True,
+    )
+    db_session.add_all([active_ch, upcoming_ch, completed_ch, other_mod_ch])
+    db_session.flush()
+
+    db_session.add_all(
+        [
+            UserChallenge(
+                user_id=student_a.id,
+                challenge_id=active_ch.id,
+                started_at=now - timedelta(days=1),
+                ends_at=now + timedelta(days=6),
+                status=ChallengeStatus.ACTIVE,
+            ),
+            UserChallenge(
+                user_id=student_b.id,
+                challenge_id=active_ch.id,
+                started_at=now - timedelta(days=1),
+                ends_at=now + timedelta(days=6),
+                status=ChallengeStatus.FAILED,
+                finished_at=now - timedelta(hours=2),
+            ),
+            UserChallenge(
+                user_id=student_a.id,
+                challenge_id=completed_ch.id,
+                started_at=now - timedelta(days=34),
+                ends_at=now - timedelta(days=4),
+                status=ChallengeStatus.COMPLETED,
+                finished_at=now - timedelta(days=4),
+            ),
+        ]
+    )
+    db_session.commit()
+
+    mod_headers = _auth_headers(moderator)
+
+    # Management overview returns KPIs and only moderator's own challenges
+    overview_res = client.get("/api/v1/challenges/manage", headers=mod_headers)
+    assert overview_res.status_code == 200
+    body = overview_res.json()
+    summary = body["summary"]
+    assert summary["active_challenges_count"] == 1
+    assert summary["total_participants_count"] == 2
+    assert summary["new_participants_this_week"] == 2
+    assert summary["completion_rate"] == 50  # 1 completed, 1 failed
+    assert summary["all_count"] == 3
+    assert summary["active_count"] == 1
+    assert summary["upcoming_count"] == 1
+    assert summary["completed_count"] == 1
+
+    returned_titles = [item["title"] for item in body["challenges"]]
+    assert "Other Moderator Challenge" not in returned_titles
+    assert returned_titles == [
+        "7 Days Without Food Delivery",
+        "No Coffee Shop Week",
+        "Budget Guardian",
+    ]
+    assert body["challenges"][0]["on_track_count"] == 1
+    assert body["challenges"][0]["failed_count"] == 1
+    assert len(body["challenges"][0]["participant_previews"]) == 2
+
+    # Status filter works
+    upcoming_only = client.get("/api/v1/challenges/manage?status=upcoming", headers=mod_headers)
+    assert upcoming_only.status_code == 200
+    assert [c["title"] for c in upcoming_only.json()["challenges"]] == ["No Coffee Shop Week"]
+
+    # Detail view shows individual participants
+    detail_res = client.get(f"/api/v1/challenges/{active_ch.id}/manage", headers=mod_headers)
+    assert detail_res.status_code == 200
+    detail = detail_res.json()
+    assert detail["id"] == active_ch.id
+    assert len(detail["participants"]) == 2
+
+    # Other moderator cannot view/edit/end/delete someone else's challenge (403)
+    other_headers = _auth_headers(other_moderator)
+    assert (
+        client.get(f"/api/v1/challenges/{active_ch.id}/manage", headers=other_headers).status_code
+        == 403
+    )
+    assert (
+        client.patch(
+            f"/api/v1/challenges/{active_ch.id}",
+            json={"title": "Hijacked Title"},
+            headers=other_headers,
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(f"/api/v1/challenges/{active_ch.id}/end", headers=other_headers).status_code
+        == 403
+    )
+    assert (
+        client.delete(f"/api/v1/challenges/{upcoming_ch.id}", headers=other_headers).status_code
+        == 403
+    )
+
+    # Edit challenge succeeds
+    edit_res = client.patch(
+        f"/api/v1/challenges/{upcoming_ch.id}",
+        json={
+            "title": "No Coffee Shop Week v2",
+            "category_id": shopping_cat.id,
+            "duration_days": 10,
+            "points_reward": 35,
+        },
+        headers=mod_headers,
+    )
+    assert edit_res.status_code == 200
+    edited = edit_res.json()
+    assert edited["title"] == "No Coffee Shop Week v2"
+    assert edited["category_name"] == "Shopping"
+    assert edited["duration_days"] == 10
+    assert edited["points_reward"] == 35
+
+    # End active challenge early settles on-track participant as completed & awards points
+    end_res = client.post(f"/api/v1/challenges/{active_ch.id}/end", headers=mod_headers)
+    assert end_res.status_code == 200
+    ended = end_res.json()
+    assert ended["status"] == "completed"
+    assert ended["is_active"] is False
+    assert ended["completed_count"] == 1
+    assert ended["failed_count"] == 1
+    assert ended["on_track_count"] == 0
+    assert get_user_total_points(db_session, student_a.id) == 20
+
+    # Deleting a challenge with participants fails with 409 Conflict
+    conflict_del = client.delete(f"/api/v1/challenges/{active_ch.id}", headers=mod_headers)
+    assert conflict_del.status_code == 409
+
+    # Deleting a challenge with zero participants succeeds with 204
+    ok_del = client.delete(f"/api/v1/challenges/{upcoming_ch.id}", headers=mod_headers)
+    assert ok_del.status_code == 204
+    assert db_session.get(Challenge, upcoming_ch.id) is None

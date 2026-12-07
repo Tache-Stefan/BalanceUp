@@ -1,4 +1,5 @@
 export type ChallengeFilterTag = "weekly" | "monthly" | "budgeting";
+export type ManagedChallengeStatus = "active" | "upcoming" | "completed";
 export type ChallengeStatus = "active" | "completed" | "failed";
 export type BadgeCriteria = "points" | "streak_days" | "challenges_completed";
 export type PointsReason =
@@ -14,6 +15,81 @@ export interface ChallengeCreatePayload {
   available_until: string;
   points_reward: number;
   is_active?: boolean;
+}
+
+export interface ChallengeUpdatePayload {
+  title?: string;
+  description?: string | null;
+  category_id?: number | null;
+  max_amount?: string;
+  duration_days?: number;
+  available_from?: string;
+  available_until?: string;
+  points_reward?: number;
+  is_active?: boolean;
+}
+
+export interface ChallengeParticipantPreview {
+  user_id: number;
+  display_name: string;
+}
+
+export interface ChallengeParticipantDetail {
+  id: number;
+  user_id: number;
+  display_name: string;
+  email: string;
+  status: ChallengeStatus;
+  started_at: string;
+  ends_at: string;
+  finished_at: string | null;
+  elapsed_days: number;
+  remaining_days: number;
+  spent_amount: string;
+  progress_percentage: number;
+}
+
+export interface ManagedChallengeItem {
+  id: number;
+  created_by: number;
+  title: string;
+  description: string | null;
+  category_id: number | null;
+  category_name: string | null;
+  max_amount: string;
+  duration_days: number;
+  available_from: string;
+  available_until: string;
+  points_reward: number;
+  is_active: boolean;
+  filter_tag: ChallengeFilterTag;
+  status: ManagedChallengeStatus;
+  participants_count: number;
+  on_track_count: number;
+  completed_count: number;
+  failed_count: number;
+  participant_previews: ChallengeParticipantPreview[];
+  created_at: string;
+}
+
+export interface ManagedChallengeDetail extends ManagedChallengeItem {
+  participants: ChallengeParticipantDetail[];
+}
+
+export interface ModeratorChallengesSummary {
+  active_challenges_count: number;
+  total_participants_count: number;
+  new_participants_this_week: number;
+  completion_rate: number;
+  all_count: number;
+  active_count: number;
+  upcoming_count: number;
+  completed_count: number;
+}
+
+export interface ModeratorChallengesOverview {
+  summary: ModeratorChallengesSummary;
+  challenges: ManagedChallengeItem[];
 }
 
 export interface ChallengeItem {

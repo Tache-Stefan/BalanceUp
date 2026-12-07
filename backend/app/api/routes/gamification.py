@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_active_user, require_roles
@@ -10,25 +10,37 @@ from app.schemas.gamification import (
     ChallengeCreateRequest,
     ChallengeFilterTag,
     ChallengeItemResponse,
+    ChallengeUpdateRequest,
     GamificationOverviewResponse,
+    ManagedChallengeDetailResponse,
+    ManagedChallengeItemResponse,
+    ManagedChallengeStatus,
+    ModeratorChallengesOverviewResponse,
     PointsHistoryResponse,
     UserChallengeResponse,
 )
 from app.services.gamification_service import (
     ChallengeAlreadyJoinedError,
     ChallengeCategoryNotFoundError,
+    ChallengeForbiddenError,
+    ChallengeHasParticipantsError,
     ChallengeNotFoundError,
     ChallengeUnavailableError,
     InvalidChallengeCategoryError,
     InvalidChallengeDataError,
     create_challenge,
+    delete_challenge,
+    end_challenge_early,
     get_gamification_overview,
+    get_managed_challenge_detail,
+    get_moderator_challenges_overview,
     get_points_history,
     join_challenge,
     list_available_challenges,
     list_user_badges,
     to_challenge_item_response,
     to_user_challenge_response,
+    update_challenge,
 )
 
 router = APIRouter(tags=["gamification"])
@@ -65,6 +77,47 @@ def list_challenges_endpoint(
     return list_available_challenges(db, current_user, filter_tag=filter_tag)
 
 
+@router.get(
+    "/challenges/manage",
+    response_model=ModeratorChallengesOverviewResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_moderator_challenges_overview_endpoint(
+    challenge_status: ManagedChallengeStatus | None = Query(
+        default=None,
+        alias="status",
+        description="Optional lifecycle filter: active, upcoming, or completed.",
+    ),
+    current_moderator: User = Depends(require_roles(UserRole.MODERATOR)),
+    db: Session = Depends(get_db),
+) -> ModeratorChallengesOverviewResponse:
+    """Return KPI metrics and challenges created by the authenticated moderator."""
+    return get_moderator_challenges_overview(
+        db,
+        current_moderator,
+        status_filter=challenge_status,
+    )
+
+
+@router.get(
+    "/challenges/{challenge_id}/manage",
+    response_model=ManagedChallengeDetailResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_managed_challenge_detail_endpoint(
+    challenge_id: int,
+    current_moderator: User = Depends(require_roles(UserRole.MODERATOR)),
+    db: Session = Depends(get_db),
+) -> ManagedChallengeDetailResponse:
+    """Return full details and enrolled participant progress for a moderator's challenge."""
+    try:
+        return get_managed_challenge_detail(db, current_moderator, challenge_id)
+    except ChallengeNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ChallengeForbiddenError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+
 @router.post(
     "/challenges",
     response_model=ChallengeItemResponse,
@@ -84,6 +137,70 @@ def create_challenge_endpoint(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     return to_challenge_item_response(challenge)
+
+
+@router.patch(
+    "/challenges/{challenge_id}",
+    response_model=ManagedChallengeItemResponse,
+    status_code=status.HTTP_200_OK,
+)
+def update_challenge_endpoint(
+    challenge_id: int,
+    payload: ChallengeUpdateRequest,
+    current_moderator: User = Depends(require_roles(UserRole.MODERATOR)),
+    db: Session = Depends(get_db),
+) -> ManagedChallengeItemResponse:
+    """Update a challenge created by the authenticated moderator."""
+    try:
+        return update_challenge(db, current_moderator, challenge_id, payload)
+    except ChallengeNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ChallengeForbiddenError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except ChallengeCategoryNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except (InvalidChallengeCategoryError, InvalidChallengeDataError) as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post(
+    "/challenges/{challenge_id}/end",
+    response_model=ManagedChallengeItemResponse,
+    status_code=status.HTTP_200_OK,
+)
+def end_challenge_early_endpoint(
+    challenge_id: int,
+    current_moderator: User = Depends(require_roles(UserRole.MODERATOR)),
+    db: Session = Depends(get_db),
+) -> ManagedChallengeItemResponse:
+    """End a moderator's challenge early and settle active participants."""
+    try:
+        return end_challenge_early(db, current_moderator, challenge_id)
+    except ChallengeNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ChallengeForbiddenError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/challenges/{challenge_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_challenge_endpoint(
+    challenge_id: int,
+    current_moderator: User = Depends(require_roles(UserRole.MODERATOR)),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Delete a moderator's challenge when no participants have joined yet."""
+    try:
+        delete_challenge(db, current_moderator, challenge_id)
+    except ChallengeNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ChallengeForbiddenError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except ChallengeHasParticipantsError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

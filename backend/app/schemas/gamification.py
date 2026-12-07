@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from app.models.enums import BadgeCriteria, ChallengeStatus, PointsReason
 
 ChallengeFilterTag = Literal["weekly", "monthly", "budgeting"]
+ManagedChallengeStatus = Literal["active", "upcoming", "completed"]
 
 
 class ChallengeCreateRequest(BaseModel):
@@ -48,6 +49,128 @@ class ChallengeCreateRequest(BaseModel):
         if self.available_until < self.available_from:
             raise ValueError("available_until must be on or after available_from.")
         return self
+
+
+class ChallengeUpdateRequest(BaseModel):
+    """Payload for a moderator to update an existing spending challenge."""
+
+    title: str | None = Field(default=None, min_length=3, max_length=150)
+    description: str | None = Field(default=None, max_length=2000)
+    category_id: int | None = Field(default=None, gt=0)
+    max_amount: Decimal | None = Field(
+        default=None,
+        ge=Decimal("0.00"),
+        max_digits=12,
+        decimal_places=2,
+    )
+    duration_days: int | None = Field(default=None, ge=1, le=365)
+    available_from: date | None = None
+    available_until: date | None = None
+    points_reward: int | None = Field(default=None, ge=1, le=10000)
+    is_active: bool | None = None
+
+    @field_validator("title")
+    @classmethod
+    def validate_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if len(cleaned) < 3:
+            raise ValueError("Title must be at least 3 characters long.")
+        return cleaned
+
+    @field_validator("description")
+    @classmethod
+    def validate_description(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        return cleaned or None
+
+    @model_validator(mode="after")
+    def validate_date_range(self) -> "ChallengeUpdateRequest":
+        if (
+            self.available_from is not None
+            and self.available_until is not None
+            and self.available_until < self.available_from
+        ):
+            raise ValueError("available_until must be on or after available_from.")
+        return self
+
+
+class ChallengeParticipantPreviewResponse(BaseModel):
+    """Compact participant preview used for avatar stacks in the moderator table."""
+
+    user_id: int
+    display_name: str
+
+
+class ChallengeParticipantDetailResponse(BaseModel):
+    """Detailed student participation row for the moderator challenge detail modal."""
+
+    id: int
+    user_id: int
+    display_name: str
+    email: str
+    status: ChallengeStatus
+    started_at: datetime
+    ends_at: datetime
+    finished_at: datetime | None
+    elapsed_days: int
+    remaining_days: int
+    spent_amount: Decimal
+    progress_percentage: float
+
+
+class ManagedChallengeItemResponse(BaseModel):
+    """Moderator management representation of a challenge with participation analytics."""
+
+    id: int
+    created_by: int
+    title: str
+    description: str | None
+    category_id: int | None
+    category_name: str | None
+    max_amount: Decimal
+    duration_days: int
+    available_from: date
+    available_until: date
+    points_reward: int
+    is_active: bool
+    filter_tag: ChallengeFilterTag
+    status: ManagedChallengeStatus
+    participants_count: int
+    on_track_count: int
+    completed_count: int
+    failed_count: int
+    participant_previews: list[ChallengeParticipantPreviewResponse]
+    created_at: datetime
+
+
+class ManagedChallengeDetailResponse(ManagedChallengeItemResponse):
+    """Full moderator view of a single challenge including individual student progress."""
+
+    participants: list[ChallengeParticipantDetailResponse]
+
+
+class ModeratorChallengesSummaryResponse(BaseModel):
+    """KPI summary cards and tab counts for the moderator Challenges Management dashboard."""
+
+    active_challenges_count: int
+    total_participants_count: int
+    new_participants_this_week: int
+    completion_rate: int
+    all_count: int
+    active_count: int
+    upcoming_count: int
+    completed_count: int
+
+
+class ModeratorChallengesOverviewResponse(BaseModel):
+    """Aggregated response powering the moderator Challenges Management view."""
+
+    summary: ModeratorChallengesSummaryResponse
+    challenges: list[ManagedChallengeItemResponse]
 
 
 class ChallengeItemResponse(BaseModel):

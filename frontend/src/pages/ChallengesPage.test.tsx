@@ -5,7 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthContextValue } from "../context/authContext";
 import type { AuthUser, UserRole } from "../types/auth";
 import type { CategoryItem } from "../types/budget";
-import type { GamificationOverview } from "../types/gamification";
+import type {
+  GamificationOverview,
+  ManagedChallengeDetail,
+  ModeratorChallengesOverview,
+} from "../types/gamification";
 import { ChallengesPage } from "./ChallengesPage";
 
 function buildUser(role: UserRole = "user"): AuthUser {
@@ -362,13 +366,136 @@ describe("ChallengesPage", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("allows moderators to open CreateChallengeModal and publish a challenge", async () => {
+  it("renders moderator Challenges Management view, filters status tabs, creates, views details, and ends challenges early", async () => {
+    const sampleManagedOverview: ModeratorChallengesOverview = {
+      summary: {
+        active_challenges_count: 1,
+        total_participants_count: 142,
+        new_participants_this_week: 28,
+        completion_rate: 68,
+        all_count: 3,
+        active_count: 1,
+        upcoming_count: 1,
+        completed_count: 1,
+      },
+      challenges: [
+        {
+          id: 31,
+          created_by: 2,
+          title: "7 Days Without Food Delivery",
+          description: "No food delivery expenses allowed.",
+          category_id: 8,
+          category_name: "Food Delivery & Dining",
+          max_amount: "0.00",
+          duration_days: 7,
+          available_from: "2026-11-03",
+          available_until: "2026-11-10",
+          points_reward: 20,
+          is_active: true,
+          filter_tag: "weekly",
+          status: "active",
+          participants_count: 142,
+          on_track_count: 98,
+          completed_count: 0,
+          failed_count: 44,
+          participant_previews: [
+            { user_id: 1, display_name: "Maria Pop" },
+            { user_id: 3, display_name: "Andrei M." },
+          ],
+          created_at: "2026-11-01T10:00:00Z",
+        },
+        {
+          id: 32,
+          created_by: 2,
+          title: "No Coffee Shop Week",
+          description: "Brew coffee at home for 7 days.",
+          category_id: null,
+          category_name: null,
+          max_amount: "0.00",
+          duration_days: 7,
+          available_from: "2026-11-16",
+          available_until: "2026-11-23",
+          points_reward: 20,
+          is_active: true,
+          filter_tag: "weekly",
+          status: "upcoming",
+          participants_count: 0,
+          on_track_count: 0,
+          completed_count: 0,
+          failed_count: 0,
+          participant_previews: [],
+          created_at: "2026-11-02T10:00:00Z",
+        },
+        {
+          id: 33,
+          created_by: 2,
+          title: "Budget Guardian",
+          description: "Stay under all category budgets.",
+          category_id: null,
+          category_name: null,
+          max_amount: "1500.00",
+          duration_days: 31,
+          available_from: "2026-10-01",
+          available_until: "2026-11-01",
+          points_reward: 50,
+          is_active: false,
+          filter_tag: "budgeting",
+          status: "completed",
+          participants_count: 96,
+          on_track_count: 0,
+          completed_count: 65,
+          failed_count: 31,
+          participant_previews: [{ user_id: 1, display_name: "Maria Pop" }],
+          created_at: "2026-10-01T10:00:00Z",
+        },
+      ],
+    };
+
+    const sampleDetail: ManagedChallengeDetail = {
+      ...sampleManagedOverview.challenges[0],
+      participants: [
+        {
+          id: 501,
+          user_id: 1,
+          display_name: "Maria Pop",
+          email: "maria@example.com",
+          status: "active",
+          started_at: "2026-11-03T10:00:00Z",
+          ends_at: "2026-11-10T10:00:00Z",
+          finished_at: null,
+          elapsed_days: 4,
+          remaining_days: 3,
+          spent_amount: "0.00",
+          progress_percentage: 57,
+        },
+      ],
+    };
+
     const fetchMock = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.includes("/api/v1/categories")) {
         return {
           ok: true,
           status: 200,
           text: async () => JSON.stringify(sampleCategories),
+        };
+      }
+      if (url.endsWith("/api/v1/challenges/31/manage")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify(sampleDetail),
+        };
+      }
+      if (url.endsWith("/api/v1/challenges/31/end") && init?.method === "POST") {
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              ...sampleManagedOverview.challenges[0],
+              status: "completed",
+              is_active: false,
+            }),
         };
       }
       if (url.endsWith("/api/v1/challenges") && init?.method === "POST") {
@@ -380,20 +507,27 @@ describe("ChallengesPage", () => {
               id: 55,
               created_by: 2,
               title: "Coffee Break Challenge",
-              description: "Brew coffee at home.",
+              description: "No coffee shop visits.",
               category_id: 8,
               category_name: "Food Delivery & Dining",
-              max_amount: "50.00",
-              duration_days: 7,
-              available_from: "2026-12-04",
-              available_until: "2026-12-31",
+              max_amount: "0.00",
+              duration_days: 8,
+              available_from: "2026-12-07",
+              available_until: "2026-12-14",
               points_reward: 30,
               is_active: true,
               filter_tag: "weekly",
               is_joined: false,
               user_challenge_status: null,
-              created_at: "2026-12-04T12:00:00Z",
+              created_at: "2026-12-07T12:00:00Z",
             }),
+        };
+      }
+      if (url.includes("/api/v1/challenges/manage")) {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify(sampleManagedOverview),
         };
       }
       return {
@@ -407,31 +541,76 @@ describe("ChallengesPage", () => {
     renderChallengesPage("moderator");
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /\+ Create Challenge/i })).toBeInTheDocument();
+      expect(screen.getByText("Challenges Created by You")).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /\+ Create Challenge/i }));
-    expect(screen.getByText("Create Spending Challenge")).toBeInTheDocument();
+    expect(screen.getByText("1 Running")).toBeInTheDocument();
+    expect(screen.getByText("142 Students")).toBeInTheDocument();
+    expect(screen.getByText("68% Success")).toBeInTheDocument();
+    expect(screen.getByText("7 Days Without Food Delivery")).toBeInTheDocument();
+    expect(screen.getByText("Opens Nov 16")).toBeInTheDocument();
+    expect(screen.getByText("Not started")).toBeInTheDocument();
+
+    // Filter tabs: Upcoming -> All
+    fireEvent.click(screen.getByRole("tab", { name: "Upcoming (1)" }));
+    expect(screen.getByText("No Coffee Shop Week")).toBeInTheDocument();
+    expect(screen.queryByText("7 Days Without Food Delivery")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "All (3)" }));
+    expect(screen.getByText("7 Days Without Food Delivery")).toBeInTheDocument();
+
+    // View Details modal
+    const viewDetailsButtons = screen.getAllByRole("button", { name: "View Details" });
+    fireEvent.click(viewDetailsButtons[0]);
+    await waitFor(() => {
+      expect(screen.getByText("Enrolled Students (1)")).toBeInTheDocument();
+    });
+    expect(screen.getByText("maria@example.com")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+
+    // Open Create Periodic Challenge modal and launch
+    fireEvent.click(screen.getByRole("button", { name: /\+ Create New Challenge/i }));
+    expect(screen.getByText("Create Periodic Challenge")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Challenge Title"), {
       target: { value: "Coffee Break Challenge" },
     });
-    fireEvent.change(screen.getByLabelText("Max Spending (RON)"), {
-      target: { value: "50" },
-    });
-    fireEvent.change(screen.getByLabelText("Points Reward"), {
+    fireEvent.click(screen.getByRole("button", { name: "Increase duration" }));
+    expect(screen.getByText("8 days")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Point Reward"), {
       target: { value: "30" },
     });
-
-    fireEvent.click(screen.getByRole("button", { name: "Create Challenge" }));
-
-    await waitFor(() => {
-      expect(screen.queryByText("Create Spending Challenge")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Max Spending Limit"), {
+      target: { value: "50" },
+    });
+    fireEvent.change(screen.getByLabelText("Short Description / Rule"), {
+      target: { value: "Spend at most 50 RON on coffee." },
     });
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      "http://localhost:8000/api/v1/challenges",
-      expect.objectContaining({ method: "POST" }),
+    fireEvent.click(screen.getByRole("button", { name: "Launch Challenge" }));
+
+    await waitFor(() => {
+      expect(screen.queryByText("Create Periodic Challenge")).not.toBeInTheDocument();
+    });
+
+    const postCall = fetchMock.mock.calls.find(
+      ([url, init]) => url === "http://localhost:8000/api/v1/challenges" && init?.method === "POST",
     );
+    expect(postCall).toBeDefined();
+    expect(JSON.parse(String(postCall?.[1]?.body))).toMatchObject({
+      title: "Coffee Break Challenge",
+      duration_days: 8,
+      points_reward: 30,
+      max_amount: "50.00",
+    });
+
+    // End Early action
+    fireEvent.click(screen.getByRole("button", { name: "End Early" }));
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "http://localhost:8000/api/v1/challenges/31/end",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
   });
 });

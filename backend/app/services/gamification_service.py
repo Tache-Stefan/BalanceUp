@@ -6,7 +6,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.enums import BadgeCriteria, CategoryType, ChallengeStatus, PointsReason
+from app.models.enums import BadgeCriteria, CategoryType, ChallengeStatus, PointsReason, UserRole
 from app.models.finance import Category, MonthlyBudget, Transaction
 from app.models.gamification import Badge, Challenge, PointsLedger, UserBadge, UserChallenge
 from app.models.user import User
@@ -15,7 +15,15 @@ from app.schemas.gamification import (
     ChallengeCreateRequest,
     ChallengeFilterTag,
     ChallengeItemResponse,
+    ChallengeParticipantDetailResponse,
+    ChallengeParticipantPreviewResponse,
+    ChallengeUpdateRequest,
     GamificationOverviewResponse,
+    ManagedChallengeDetailResponse,
+    ManagedChallengeItemResponse,
+    ManagedChallengeStatus,
+    ModeratorChallengesOverviewResponse,
+    ModeratorChallengesSummaryResponse,
     MonthlyRoutineStatusResponse,
     NextBadgeMilestoneResponse,
     PointsHistoryResponse,
@@ -54,6 +62,14 @@ class InvalidChallengeCategoryError(Exception):
 
 class InvalidChallengeDataError(Exception):
     """Raised when challenge parameters violate domain rules."""
+
+
+class ChallengeForbiddenError(Exception):
+    """Raised when a moderator attempts to manage a challenge they do not own."""
+
+
+class ChallengeHasParticipantsError(Exception):
+    """Raised when trying to delete a challenge that already has enrolled participants."""
 
 
 def resolve_activity_date(tz_name: str | None = None, *, now_utc: datetime | None = None) -> date:
@@ -124,6 +140,20 @@ def derive_challenge_filter_tag(challenge: Challenge) -> ChallengeFilterTag:
     if challenge.category_id is None or "budget" in (challenge.title or "").lower():
         return "budgeting"
     return "monthly"
+
+
+def derive_managed_challenge_status(
+    challenge: Challenge,
+    *,
+    today: date | None = None,
+) -> ManagedChallengeStatus:
+    """Derive the moderator lifecycle status (active | upcoming | completed) for a challenge."""
+    current_day = today or datetime.now(UTC).date()
+    if not challenge.is_active or challenge.available_until < current_day:
+        return "completed"
+    if challenge.available_from > current_day:
+        return "upcoming"
+    return "active"
 
 
 def get_user_total_points(db: Session, user_id: int) -> int:
@@ -869,3 +899,363 @@ def get_gamification_overview(
         explore_challenges=explore_challenges,
         badges=badges,
     )
+
+
+def _assert_challenge_manage_access(actor: User, challenge: Challenge) -> None:
+    if actor.role != UserRole.ADMIN and challenge.created_by != actor.id:
+        raise ChallengeForbiddenError("You do not have permission to manage this challenge.")
+
+
+def _settle_challenge_participations(
+    db: Session,
+    challenge: Challenge,
+    *,
+    now_utc: datetime,
+    force_complete: bool = False,
+) -> int:
+    """Evaluate active participations for a challenge and settle completed/failed states."""
+    active_participations = [
+        uc for uc in challenge.user_challenges if uc.status == ChallengeStatus.ACTIVE
+    ]
+    if not active_participations:
+        return 0
+
+    settled_count = 0
+    users_for_badges: dict[int, User] = {}
+
+    for uc in active_participations:
+        spent = _compute_challenge_spending(
+            db,
+            user_id=uc.user_id,
+            category_id=challenge.category_id,
+            started_at=uc.started_at,
+            ends_at=uc.ends_at,
+        )
+        if spent > challenge.max_amount:
+            uc.status = ChallengeStatus.FAILED
+            uc.finished_at = now_utc
+            settled_count += 1
+        elif force_complete or now_utc >= _ensure_utc(uc.ends_at):
+            uc.status = ChallengeStatus.COMPLETED
+            uc.finished_at = now_utc
+            award_points(
+                db,
+                user_id=uc.user_id,
+                points_delta=challenge.points_reward,
+                reason=PointsReason.CHALLENGE_COMPLETED,
+                user_challenge_id=uc.id,
+                note=f"Completed challenge: {challenge.title}",
+            )
+            settled_count += 1
+            if uc.user is not None:
+                users_for_badges[uc.user_id] = uc.user
+
+    if settled_count > 0:
+        db.flush()
+    for completed_user in users_for_badges.values():
+        evaluate_and_award_badges(db, completed_user)
+
+    return settled_count
+
+
+def _build_managed_challenge_item(
+    challenge: Challenge,
+    *,
+    today: date,
+) -> ManagedChallengeItemResponse:
+    participations = sorted(
+        challenge.user_challenges,
+        key=lambda uc: (_ensure_utc(uc.started_at), uc.id),
+        reverse=True,
+    )
+    on_track_count = sum(1 for uc in participations if uc.status == ChallengeStatus.ACTIVE)
+    completed_count = sum(1 for uc in participations if uc.status == ChallengeStatus.COMPLETED)
+    failed_count = sum(1 for uc in participations if uc.status == ChallengeStatus.FAILED)
+
+    previews = [
+        ChallengeParticipantPreviewResponse(
+            user_id=uc.user_id,
+            display_name=uc.user.display_name if uc.user is not None else f"Student #{uc.user_id}",
+        )
+        for uc in participations[:3]
+    ]
+
+    return ManagedChallengeItemResponse(
+        id=challenge.id,
+        created_by=challenge.created_by,
+        title=challenge.title,
+        description=challenge.description,
+        category_id=challenge.category_id,
+        category_name=challenge.category.name if challenge.category is not None else None,
+        max_amount=challenge.max_amount,
+        duration_days=challenge.duration_days,
+        available_from=challenge.available_from,
+        available_until=challenge.available_until,
+        points_reward=challenge.points_reward,
+        is_active=challenge.is_active,
+        filter_tag=derive_challenge_filter_tag(challenge),
+        status=derive_managed_challenge_status(challenge, today=today),
+        participants_count=len(participations),
+        on_track_count=on_track_count,
+        completed_count=completed_count,
+        failed_count=failed_count,
+        participant_previews=previews,
+        created_at=challenge.created_at,
+    )
+
+
+def get_moderator_challenges_overview(
+    db: Session,
+    moderator: User,
+    *,
+    status_filter: ManagedChallengeStatus | None = None,
+    now_utc: datetime | None = None,
+) -> ModeratorChallengesOverviewResponse:
+    """Return KPI stats and all challenges created by the current moderator."""
+    now = _ensure_utc(now_utc)
+    today = now.date()
+    week_cutoff = now - timedelta(days=7)
+
+    challenges = list(
+        db.scalars(
+            select(Challenge)
+            .options(
+                joinedload(Challenge.category),
+                joinedload(Challenge.user_challenges).joinedload(UserChallenge.user),
+            )
+            .where(Challenge.created_by == moderator.id)
+            .order_by(Challenge.created_at.desc(), Challenge.id.desc())
+        )
+        .unique()
+        .all()
+    )
+
+    any_settled = False
+    for challenge in challenges:
+        if _settle_challenge_participations(db, challenge, now_utc=now, force_complete=False) > 0:
+            any_settled = True
+    if any_settled:
+        db.commit()
+
+    unique_participants: set[int] = set()
+    new_this_week: set[int] = set()
+    total_completed = 0
+    total_failed = 0
+    active_count = 0
+    upcoming_count = 0
+    completed_challenges_count = 0
+
+    all_items: list[ManagedChallengeItemResponse] = []
+    for challenge in challenges:
+        item = _build_managed_challenge_item(challenge, today=today)
+        all_items.append(item)
+
+        if item.status == "active":
+            active_count += 1
+        elif item.status == "upcoming":
+            upcoming_count += 1
+        else:
+            completed_challenges_count += 1
+
+        for uc in challenge.user_challenges:
+            unique_participants.add(uc.user_id)
+            if _ensure_utc(uc.started_at) >= week_cutoff:
+                new_this_week.add(uc.user_id)
+            if uc.status == ChallengeStatus.COMPLETED:
+                total_completed += 1
+            elif uc.status == ChallengeStatus.FAILED:
+                total_failed += 1
+
+    total_finished = total_completed + total_failed
+    completion_rate = round((total_completed / total_finished) * 100) if total_finished > 0 else 0
+
+    status_priority: dict[ManagedChallengeStatus, int] = {
+        "active": 0,
+        "upcoming": 1,
+        "completed": 2,
+    }
+    sorted_items = sorted(
+        all_items,
+        key=lambda item: (status_priority[item.status], -item.id),
+    )
+    filtered_items = (
+        [item for item in sorted_items if item.status == status_filter]
+        if status_filter is not None
+        else sorted_items
+    )
+
+    summary = ModeratorChallengesSummaryResponse(
+        active_challenges_count=active_count,
+        total_participants_count=len(unique_participants),
+        new_participants_this_week=len(new_this_week),
+        completion_rate=completion_rate,
+        all_count=len(all_items),
+        active_count=active_count,
+        upcoming_count=upcoming_count,
+        completed_count=completed_challenges_count,
+    )
+    return ModeratorChallengesOverviewResponse(summary=summary, challenges=filtered_items)
+
+
+def _load_managed_challenge(db: Session, challenge_id: int) -> Challenge:
+    challenge = db.scalar(
+        select(Challenge)
+        .options(
+            joinedload(Challenge.category),
+            joinedload(Challenge.user_challenges).joinedload(UserChallenge.user),
+        )
+        .where(Challenge.id == challenge_id)
+    )
+    if challenge is None:
+        raise ChallengeNotFoundError("Challenge not found.")
+    return challenge
+
+
+def get_managed_challenge_detail(
+    db: Session,
+    moderator: User,
+    challenge_id: int,
+    *,
+    now_utc: datetime | None = None,
+) -> ManagedChallengeDetailResponse:
+    """Return full details and participant breakdown for a moderator's challenge."""
+    now = _ensure_utc(now_utc)
+    challenge = _load_managed_challenge(db, challenge_id)
+    _assert_challenge_manage_access(moderator, challenge)
+
+    if _settle_challenge_participations(db, challenge, now_utc=now, force_complete=False) > 0:
+        db.commit()
+
+    base_item = _build_managed_challenge_item(challenge, today=now.date())
+    participants: list[ChallengeParticipantDetailResponse] = []
+    ordered_participations = sorted(
+        challenge.user_challenges,
+        key=lambda uc: (_ensure_utc(uc.started_at), uc.id),
+        reverse=True,
+    )
+    for uc in ordered_participations:
+        serialized = to_user_challenge_response(db, uc, now_utc=now)
+        participants.append(
+            ChallengeParticipantDetailResponse(
+                id=uc.id,
+                user_id=uc.user_id,
+                display_name=(
+                    uc.user.display_name if uc.user is not None else f"Student #{uc.user_id}"
+                ),
+                email=uc.user.email if uc.user is not None else "",
+                status=serialized.status,
+                started_at=serialized.started_at,
+                ends_at=serialized.ends_at,
+                finished_at=serialized.finished_at,
+                elapsed_days=serialized.elapsed_days,
+                remaining_days=serialized.remaining_days,
+                spent_amount=serialized.spent_amount,
+                progress_percentage=serialized.progress_percentage,
+            )
+        )
+
+    return ManagedChallengeDetailResponse(
+        **base_item.model_dump(),
+        participants=participants,
+    )
+
+
+def update_challenge(
+    db: Session,
+    moderator: User,
+    challenge_id: int,
+    payload: ChallengeUpdateRequest,
+    *,
+    now_utc: datetime | None = None,
+) -> ManagedChallengeItemResponse:
+    """Update an existing challenge owned by the moderator."""
+    now = _ensure_utc(now_utc)
+    challenge = _load_managed_challenge(db, challenge_id)
+    _assert_challenge_manage_access(moderator, challenge)
+
+    provided_fields = payload.model_fields_set
+
+    if "category_id" in provided_fields:
+        if payload.category_id is not None:
+            _validate_challenge_category(db, payload.category_id)
+        challenge.category_id = payload.category_id
+
+    if "title" in provided_fields and payload.title is not None:
+        challenge.title = payload.title
+    if "description" in provided_fields:
+        challenge.description = payload.description
+    if "max_amount" in provided_fields and payload.max_amount is not None:
+        if payload.max_amount < Decimal("0.00"):
+            raise InvalidChallengeDataError("max_amount must be non-negative.")
+        challenge.max_amount = payload.max_amount
+    if "duration_days" in provided_fields and payload.duration_days is not None:
+        if payload.duration_days <= 0:
+            raise InvalidChallengeDataError("duration_days must be greater than zero.")
+        challenge.duration_days = payload.duration_days
+    if "points_reward" in provided_fields and payload.points_reward is not None:
+        if payload.points_reward <= 0:
+            raise InvalidChallengeDataError("points_reward must be greater than zero.")
+        challenge.points_reward = payload.points_reward
+    if "is_active" in provided_fields and payload.is_active is not None:
+        challenge.is_active = payload.is_active
+
+    next_from = (
+        payload.available_from
+        if "available_from" in provided_fields and payload.available_from is not None
+        else challenge.available_from
+    )
+    next_until = (
+        payload.available_until
+        if "available_until" in provided_fields and payload.available_until is not None
+        else challenge.available_until
+    )
+    if next_until < next_from:
+        raise InvalidChallengeDataError("available_until must be on or after available_from.")
+    challenge.available_from = next_from
+    challenge.available_until = next_until
+
+    db.commit()
+    refreshed = _load_managed_challenge(db, challenge.id)
+    return _build_managed_challenge_item(refreshed, today=now.date())
+
+
+def end_challenge_early(
+    db: Session,
+    moderator: User,
+    challenge_id: int,
+    *,
+    now_utc: datetime | None = None,
+) -> ManagedChallengeItemResponse:
+    """End an active or upcoming challenge early and settle active participants."""
+    now = _ensure_utc(now_utc)
+    today = now.date()
+    challenge = _load_managed_challenge(db, challenge_id)
+    _assert_challenge_manage_access(moderator, challenge)
+
+    challenge.is_active = False
+    if challenge.available_from <= today < challenge.available_until:
+        challenge.available_until = today
+
+    _settle_challenge_participations(db, challenge, now_utc=now, force_complete=True)
+    db.commit()
+
+    refreshed = _load_managed_challenge(db, challenge.id)
+    return _build_managed_challenge_item(refreshed, today=today)
+
+
+def delete_challenge(
+    db: Session,
+    moderator: User,
+    challenge_id: int,
+) -> None:
+    """Delete a challenge owned by the moderator if no students have enrolled yet."""
+    challenge = _load_managed_challenge(db, challenge_id)
+    _assert_challenge_manage_access(moderator, challenge)
+
+    if challenge.user_challenges:
+        raise ChallengeHasParticipantsError(
+            "Cannot delete a challenge that already has participants. End it early instead."
+        )
+
+    db.delete(challenge)
+    db.commit()
