@@ -96,6 +96,65 @@ def ensure_schema() -> None:
                 "ADD COLUMN IF NOT EXISTS alert_threshold_pct SMALLINT NOT NULL DEFAULT 80"
             )
         )
+        session.execute(
+            text(
+                "ALTER TABLE moderator_profiles "
+                "ADD COLUMN IF NOT EXISTS plan_duration_value SMALLINT NOT NULL DEFAULT 30"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE moderator_profiles "
+                "ADD COLUMN IF NOT EXISTS plan_duration_unit VARCHAR(16) NOT NULL DEFAULT 'days'"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests "
+                "ADD COLUMN IF NOT EXISTS plan_title_snapshot VARCHAR(160)"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests "
+                "ADD COLUMN IF NOT EXISTS plan_highlights_snapshot JSONB"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests "
+                "ADD COLUMN IF NOT EXISTS plan_price_snapshot NUMERIC(10, 2)"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests "
+                "ADD COLUMN IF NOT EXISTS plan_currency_snapshot VARCHAR(3)"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests "
+                "ADD COLUMN IF NOT EXISTS plan_duration_value_snapshot SMALLINT"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests "
+                "ADD COLUMN IF NOT EXISTS plan_duration_unit_snapshot VARCHAR(16)"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests "
+                "ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ"
+            )
+        )
+        session.execute(
+            text(
+                "ALTER TABLE consultation_requests " "ADD COLUMN IF NOT EXISTS ends_at TIMESTAMPTZ"
+            )
+        )
         seed_default_categories(session)
         seed_default_badges(session)
         session.commit()

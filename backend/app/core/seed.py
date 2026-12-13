@@ -106,9 +106,9 @@ DEFAULT_USERS: tuple[tuple[str, str, str, UserRole], ...] = (
         UserRole.ADMIN,
     ),
     (
-        "moderator@balanceup.app",
+        "mihai.radulescu@balanceup.app",
         "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
-        "BalanceUp Moderator",
+        "Mihai Radulescu",
         UserRole.MODERATOR,
     ),
     (
@@ -145,7 +145,7 @@ DEFAULT_USERS: tuple[tuple[str, str, str, UserRole], ...] = (
 
 DEFAULT_ADVISOR_PROFILES: tuple[dict[str, object], ...] = (
     {
-        "email": "moderator@balanceup.app",
+        "email": "mihai.radulescu@balanceup.app",
         "headline": "Certified Financial Planner & Budgeting Coach",
         "specialization": "Student Budgeting & Cost Cutting",
         "experience_years": 4,
@@ -163,6 +163,8 @@ DEFAULT_ADVISOR_PROFILES: tuple[dict[str, object], ...] = (
             "and habit-tracking frameworks tailored to student life."
         ),
         "plan_title": "3-Month Student Starter Plan",
+        "plan_duration_value": 3,
+        "plan_duration_unit": "months",
         "plan_highlights": [
             "Personalized monthly budget architecture based on your income profile",
             "Weekly check-in checklist to keep impulse spending under control",
@@ -191,6 +193,8 @@ DEFAULT_ADVISOR_PROFILES: tuple[dict[str, object], ...] = (
             "micro-saving challenges built around irregular student income."
         ),
         "plan_title": "Fast Emergency Buffer Roadmap",
+        "plan_duration_value": 30,
+        "plan_duration_unit": "days",
         "plan_highlights": [
             "Custom 1,000-2,500 RON emergency buffer timeline tailored to your cash flow",
             "Subscription and recurring-expense audit to free up monthly savings",
@@ -219,6 +223,8 @@ DEFAULT_ADVISOR_PROFILES: tuple[dict[str, object], ...] = (
             "rebalancing templates."
         ),
         "plan_title": "Zero-Debt Graduation Strategy",
+        "plan_duration_value": 6,
+        "plan_duration_unit": "months",
         "plan_highlights": [
             "Complete audit of fixed costs, rent ratio, and recurring obligations",
             "Structured debt payoff calendar with zero-surprise monthly buffers",
@@ -234,7 +240,7 @@ DEFAULT_ADVISOR_PROFILES: tuple[dict[str, object], ...] = (
 DEFAULT_ADVISOR_REVIEWS: tuple[dict[str, object], ...] = (
     {
         "student_email": "andrei.m@balanceup.app",
-        "advisor_email": "moderator@balanceup.app",
+        "advisor_email": "mihai.radulescu@balanceup.app",
         "message": "Looking to organize my student rent and reduce weekend delivery spending.",
         "status": ConsultationStatus.COMPLETED,
         "rating": Decimal("5.0"),
@@ -245,7 +251,7 @@ DEFAULT_ADVISOR_REVIEWS: tuple[dict[str, object], ...] = (
     },
     {
         "student_email": "simona.v@balanceup.app",
-        "advisor_email": "moderator@balanceup.app",
+        "advisor_email": "mihai.radulescu@balanceup.app",
         "message": "Want a realistic savings routine on a part-time student budget.",
         "status": ConsultationStatus.COMPLETED,
         "rating": Decimal("4.8"),
@@ -405,7 +411,9 @@ def seed_default_users(db: Session) -> int:
 
 def seed_default_articles(db: Session) -> int:
     """Insert starter educational articles idempotently using the default moderator account."""
-    moderator = db.scalar(select(User).where(func.lower(User.email) == "moderator@balanceup.app"))
+    moderator = db.scalar(
+        select(User).where(func.lower(User.email) == "mihai.radulescu@balanceup.app")
+    )
     if moderator is None:
         return 0
 
@@ -461,6 +469,8 @@ def seed_default_advisors(db: Session) -> int:
                     accreditation_details=str(item["accreditation_details"]),
                     methodology=str(item["methodology"]),
                     plan_title=str(item["plan_title"]),
+                    plan_duration_value=int(item["plan_duration_value"]),
+                    plan_duration_unit=str(item["plan_duration_unit"]),
                     plan_highlights=list(item["plan_highlights"]),
                     consultation_price=item["consultation_price"],
                     consultation_duration_min=int(item["consultation_duration_min"]),
@@ -500,6 +510,14 @@ def seed_default_advisors(db: Session) -> int:
             if profile and profile.consultation_price
             else Decimal("99.00")
         )
+        plan_title_snapshot = profile.plan_title if profile else "Personalized Saving Plan"
+        plan_highlights_snapshot = list(profile.plan_highlights) if profile else []
+        plan_duration_value = profile.plan_duration_value if profile else 30
+        plan_duration_unit = profile.plan_duration_unit if profile else "days"
+        seed_starts_at = now - timedelta(days=90)
+        seed_ends_at = (
+            now - timedelta(days=1) if review["status"] == ConsultationStatus.COMPLETED else None
+        )
         consultation = ConsultationRequest(
             user_id=student.id,
             moderator_id=advisor.id,
@@ -507,8 +525,16 @@ def seed_default_advisors(db: Session) -> int:
             status=review["status"],
             user_contact=student.email,
             moderator_contact=advisor.email,
-            responded_at=now,
-            completed_at=now if review["status"] == ConsultationStatus.COMPLETED else None,
+            responded_at=seed_starts_at,
+            completed_at=seed_ends_at if review["status"] == ConsultationStatus.COMPLETED else None,
+            plan_title_snapshot=plan_title_snapshot,
+            plan_highlights_snapshot=plan_highlights_snapshot,
+            plan_price_snapshot=price,
+            plan_currency_snapshot="RON",
+            plan_duration_value_snapshot=plan_duration_value,
+            plan_duration_unit_snapshot=plan_duration_unit,
+            starts_at=seed_starts_at,
+            ends_at=seed_ends_at,
             review_rating=review["rating"],
             review_comment=str(review["comment"]),
             review_created_at=now,
@@ -533,7 +559,9 @@ def seed_default_advisors(db: Session) -> int:
 
 def seed_default_challenges(db: Session) -> int:
     """Insert starter periodic challenges for the default moderator idempotently."""
-    moderator = db.scalar(select(User).where(func.lower(User.email) == "moderator@balanceup.app"))
+    moderator = db.scalar(
+        select(User).where(func.lower(User.email) == "mihai.radulescu@balanceup.app")
+    )
     if moderator is None:
         return 0
 

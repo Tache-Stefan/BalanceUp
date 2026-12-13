@@ -1,28 +1,22 @@
 import { useEffect, useState } from "react";
 
-import type { AdvisorCatalogItem } from "../../types/advisor";
+import type { AdvisorCatalogItem, StudentPlanEnrollmentItem } from "../../types/advisor";
+import {
+  computeEstimatedEndDate,
+  formatDateShort,
+  formatPlanDuration,
+  formatPrice,
+  getEnrollmentTiming,
+  getInitials,
+} from "../../utils/advisorPlan";
 
 export interface AdvisorProfileModalProps {
   advisor: AdvisorCatalogItem | null;
+  activeEnrollment: StudentPlanEnrollmentItem | null;
   onClose: () => void;
-  onBuyPlan: (advisorId: number) => Promise<void>;
+  onBuyPlan: (advisorId: number, message?: string) => Promise<void>;
   onSubmitReview: (advisorId: number, rating: number, comment: string) => Promise<void>;
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) {
-    return "?";
-  }
-  if (parts.length === 1) {
-    return parts[0].slice(0, 2).toUpperCase();
-  }
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
-
-function formatPrice(amount: number, currency: string): string {
-  const formatted = Number.isInteger(amount) ? amount.toString() : amount.toFixed(2);
-  return `${formatted} ${currency}`;
+  onGoToMyPlan: () => void;
 }
 
 function VerifiedSealIcon() {
@@ -82,10 +76,14 @@ function CheckIcon() {
 
 export function AdvisorProfileModal({
   advisor,
+  activeEnrollment,
   onClose,
   onBuyPlan,
   onSubmitReview,
+  onGoToMyPlan,
 }: AdvisorProfileModalProps) {
+  const [checkoutStep, setCheckoutStep] = useState<"details" | "summary">("details");
+  const [enrollmentNote, setEnrollmentNote] = useState("");
   const [isBuying, setIsBuying] = useState(false);
   const [buyNotice, setBuyNotice] = useState<string | null>(null);
   const [buyError, setBuyError] = useState<string | null>(null);
@@ -114,6 +112,25 @@ export function AdvisorProfileModal({
   }
 
   const priceLabel = formatPrice(advisor.consultation_price, advisor.currency);
+  const durationLabel = formatPlanDuration(advisor.plan_duration_value, advisor.plan_duration_unit);
+
+  const isEnrolledHere =
+    Boolean(advisor.is_active_client) || activeEnrollment?.advisor_id === advisor.user_id;
+  const hasOtherActivePlan =
+    activeEnrollment !== null && activeEnrollment.advisor_id !== advisor.user_id;
+
+  const estimatedStart = new Date();
+  const estimatedEnd = computeEstimatedEndDate(
+    estimatedStart,
+    advisor.plan_duration_value,
+    advisor.plan_duration_unit,
+  );
+
+  const activeTiming =
+    isEnrolledHere && activeEnrollment
+      ? getEnrollmentTiming(activeEnrollment.starts_at, activeEnrollment.ends_at)
+      : null;
+
   const statsSegments: string[] = [];
   if (advisor.average_rating !== null && advisor.reviews_count > 0) {
     statsSegments.push(
@@ -133,14 +150,17 @@ export function AdvisorProfileModal({
     );
   }
 
-  const handleBuyClick = async () => {
+  const handleConfirmPurchase = async () => {
     setBuyError(null);
     setBuyNotice(null);
     setIsBuying(true);
     try {
-      await onBuyPlan(advisor.user_id);
+      const trimmedNote = enrollmentNote.trim();
+      await onBuyPlan(advisor.user_id, trimmedNote || undefined);
+      setCheckoutStep("details");
+      setEnrollmentNote("");
       setBuyNotice(
-        "Mock payment completed! Your saving plan is now active and you can leave a review.",
+        "Plan activated! Your enrollment period has started and advisor contact details are unlocked.",
       );
     } catch (err) {
       setBuyError(err instanceof Error ? err.message : "Could not complete mocked checkout.");
@@ -252,11 +272,18 @@ export function AdvisorProfileModal({
             className="advisor-detail-card advisor-detail-card--plan"
             aria-label="Saving plan"
           >
-            <h4 className="advisor-plan-detail__title">{advisor.plan_title}</h4>
-            <p className="advisor-plan-detail__price-row">
-              <span className="advisor-plan-detail__price">{priceLabel}</span>{" "}
-              <span className="advisor-plan-detail__billing">(One-time payment)</span>
-            </p>
+            <div className="advisor-plan-detail__head">
+              <div>
+                <h4 className="advisor-plan-detail__title">{advisor.plan_title}</h4>
+                <p className="advisor-plan-detail__price-row">
+                  <span className="advisor-plan-detail__price">{priceLabel}</span>{" "}
+                  <span className="advisor-plan-detail__billing">
+                    &bull; {durationLabel} program
+                  </span>
+                </p>
+              </div>
+              <span className="advisor-duration-chip">{durationLabel}</span>
+            </div>
 
             {advisor.plan_highlights.length > 0 && (
               <div className="advisor-plan-detail__included">
@@ -285,23 +312,131 @@ export function AdvisorProfileModal({
               </div>
             )}
 
-            {advisor.is_client ? (
+            {isEnrolledHere ? (
               <div className="advisor-client-unlocked" role="status">
-                <span className="advisor-client-unlocked__badge">Plan Active (Mock Checkout)</span>
+                <div className="advisor-client-unlocked__top">
+                  <span className="advisor-client-unlocked__badge">Active Plan Enrolled</span>
+                  {activeTiming && (
+                    <span className="advisor-client-unlocked__remaining">
+                      {activeTiming.remainingLabel}
+                    </span>
+                  )}
+                </div>
+                {activeEnrollment && (
+                  <p className="advisor-client-unlocked__period">
+                    Period: <strong>{formatDateShort(activeEnrollment.starts_at)}</strong> &ndash;{" "}
+                    <strong>{formatDateShort(activeEnrollment.ends_at)}</strong>
+                  </p>
+                )}
                 {advisor.advisor_contact && (
                   <p className="advisor-client-unlocked__contact">
                     Direct advisor contact: <strong>{advisor.advisor_contact}</strong>
                   </p>
                 )}
+                <div className="advisor-client-unlocked__actions">
+                  <button
+                    type="button"
+                    className="advisors-btn advisors-btn--outline advisors-btn--sm"
+                    onClick={() => {
+                      onClose();
+                      onGoToMyPlan();
+                    }}
+                  >
+                    Open in My Plan &amp; History
+                  </button>
+                </div>
+              </div>
+            ) : hasOtherActivePlan && activeEnrollment ? (
+              <div className="advisor-plan-locked-notice" role="status">
+                <p>
+                  You already have an active plan (<strong>{activeEnrollment.plan_title}</strong>{" "}
+                  with <strong>{activeEnrollment.advisor_name}</strong>) running until{" "}
+                  <strong>{formatDateShort(activeEnrollment.ends_at)}</strong>.
+                </p>
+                <button
+                  type="button"
+                  className="advisors-btn advisors-btn--outline advisors-btn--sm"
+                  onClick={() => {
+                    onClose();
+                    onGoToMyPlan();
+                  }}
+                >
+                  View Current Active Plan
+                </button>
+              </div>
+            ) : checkoutStep === "summary" ? (
+              <div className="advisor-checkout-box" aria-label="Enrollment checkout summary">
+                <div className="advisor-checkout-box__summary">
+                  <div className="advisor-checkout-box__row">
+                    <span>Selected Plan</span>
+                    <strong>{advisor.plan_title}</strong>
+                  </div>
+                  <div className="advisor-checkout-box__row">
+                    <span>Active Period</span>
+                    <strong>
+                      {formatDateShort(estimatedStart)} &ndash; {formatDateShort(estimatedEnd)} (
+                      {durationLabel})
+                    </strong>
+                  </div>
+                  <div className="advisor-checkout-box__row advisor-checkout-box__row--total">
+                    <span>Total Due</span>
+                    <strong>{priceLabel}</strong>
+                  </div>
+                </div>
+
+                <div className="advisors-form-field">
+                  <label htmlFor="enrollment-note-input">
+                    Your financial goal or note for {advisor.display_name} (optional)
+                  </label>
+                  <textarea
+                    id="enrollment-note-input"
+                    rows={2}
+                    value={enrollmentNote}
+                    onChange={(event) => setEnrollmentNote(event.target.value)}
+                    placeholder="E.g., Organize rent and reduce food delivery spending over this period..."
+                  />
+                </div>
+
+                {/* Placeholder container prepared for future Stripe Embedded Payment Element */}
+                <div className="advisor-payment-placeholder">
+                  <strong>Mock Checkout Active</strong>
+                  <span>
+                    Stripe Embedded Payment Element will mount here when online billing is enabled.
+                  </span>
+                </div>
+
+                <div className="advisor-checkout-box__actions">
+                  <button
+                    type="button"
+                    className="advisors-btn advisors-btn--outline"
+                    onClick={() => setCheckoutStep("details")}
+                    disabled={isBuying}
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    className="advisors-btn advisors-btn--primary"
+                    onClick={() => void handleConfirmPurchase()}
+                    disabled={isBuying}
+                  >
+                    {isBuying ? "Activating plan..." : `Confirm & Activate Plan (${priceLabel})`}
+                  </button>
+                </div>
               </div>
             ) : (
               <button
                 type="button"
                 className="advisors-btn advisors-btn--primary advisors-btn--full"
-                onClick={() => void handleBuyClick()}
-                disabled={isBuying}
+                onClick={() => {
+                  setBuyError(null);
+                  setBuyNotice(null);
+                  setCheckoutStep("summary");
+                }}
               >
-                {isBuying ? "Processing mock payment..." : `Buy Saving Plan (${priceLabel})`}
+                {advisor.is_client
+                  ? `Re-enroll in Plan (${priceLabel} • ${durationLabel})`
+                  : `Select Saving Plan (${priceLabel} • ${durationLabel})`}
               </button>
             )}
           </section>

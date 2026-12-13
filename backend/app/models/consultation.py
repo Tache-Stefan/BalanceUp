@@ -11,10 +11,12 @@ from sqlalchemy import (
     Identity,
     Index,
     Numeric,
+    SmallInteger,
     String,
     Text,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
@@ -33,6 +35,15 @@ class ConsultationRequest(Base):
         CheckConstraint(
             "review_rating IS NULL OR (review_rating >= 1.0 AND review_rating <= 5.0)",
             name="review_rating_range",
+        ),
+        CheckConstraint(
+            "plan_duration_value_snapshot IS NULL OR plan_duration_value_snapshot > 0",
+            name="plan_duration_value_snapshot_positive",
+        ),
+        CheckConstraint(
+            "plan_duration_unit_snapshot IS NULL "
+            "OR plan_duration_unit_snapshot IN ('days', 'months')",
+            name="plan_duration_unit_snapshot_valid",
         ),
         Index("ix_consultations_user", "user_id", "status"),
         Index("ix_consultations_moderator", "moderator_id", "status"),
@@ -67,6 +78,20 @@ class ConsultationRequest(Base):
         nullable=True,
     )
     completed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    plan_title_snapshot: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    plan_highlights_snapshot: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    plan_price_snapshot: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    plan_currency_snapshot: Mapped[str | None] = mapped_column(String(3), nullable=True)
+    plan_duration_value_snapshot: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
+    plan_duration_unit_snapshot: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    starts_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+    ends_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
     )

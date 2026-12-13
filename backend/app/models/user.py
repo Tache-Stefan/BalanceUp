@@ -91,6 +91,11 @@ class ModeratorProfile(Base):
     __table_args__ = (
         CheckConstraint("experience_years >= 0", name="experience_years_non_negative"),
         CheckConstraint("consultation_price > 0", name="consultation_price_positive"),
+        CheckConstraint("plan_duration_value > 0", name="plan_duration_value_positive"),
+        CheckConstraint(
+            "plan_duration_unit IN ('days', 'months')",
+            name="plan_duration_unit_valid",
+        ),
         CheckConstraint(
             "consultation_duration_min > 0",
             name="consultation_duration_positive",
@@ -144,6 +149,16 @@ class ModeratorProfile(Base):
         server_default=text("true"),
     )
     consultation_price: Mapped[Decimal | None] = mapped_column(Numeric(10, 2), nullable=True)
+    plan_duration_value: Mapped[int] = mapped_column(
+        SmallInteger,
+        nullable=False,
+        server_default=text("30"),
+    )
+    plan_duration_unit: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        server_default=text("'days'"),
+    )
     consultation_duration_min: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
     availability_notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(

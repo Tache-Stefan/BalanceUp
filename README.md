@@ -46,7 +46,7 @@ The database seed ([`db/02_seed.sql`](db/02_seed.sql), [`backend/app/core/seed.p
 | Role | Display Name | Email | Password |
 | :--- | :--- | :--- | :--- |
 | `admin` | BalanceUp Admin | `admin@balanceup.app` | `Admin123!` |
-| `moderator` | BalanceUp Moderator | `moderator@balanceup.app` | `Moderator123!` |
+| `moderator` | Mihai Radulescu | `mihai.radulescu@balanceup.app` | `Moderator123!` |
 
 If you already have an existing database volume and want to ensure these accounts are present without wiping data, run:
 

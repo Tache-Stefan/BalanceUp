@@ -93,9 +93,9 @@ VALUES
         TRUE
     ),
     (
-        'moderator@balanceup.app',
+        'mihai.radulescu@balanceup.app',
         '$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC',
-        'BalanceUp Moderator',
+        'Mihai Radulescu',
         'moderator',
         TRUE
     ),
@@ -173,7 +173,7 @@ CROSS JOIN (
             E'## 1. Plan Three Core Meals\n\nMeal planning and bulk buying strategies that cut dining-out costs in half. Pick three versatile meals you actually enjoy cooking during busy exam weeks.\n\n## 2. Shop With a List, Never Hungry\n\nChecking your pantry before heading to the store prevents duplicate purchases and food waste while keeping your Groceries budget comfortably green.\n\n> Actionable Habit: Write a 10-item grocery list on Sunday and compare your weekly food delivery spending before and after.'
         )
 ) AS v(title, topic, reading_time_minutes, content)
-WHERE LOWER(u.email) = 'moderator@balanceup.app'
+WHERE LOWER(u.email) = 'mihai.radulescu@balanceup.app'
   AND NOT EXISTS (
       SELECT 1 FROM articles a WHERE LOWER(a.title) = LOWER(v.title)
   );
@@ -218,7 +218,7 @@ SELECT
 FROM (
     VALUES
         (
-            'moderator@balanceup.app',
+            'mihai.radulescu@balanceup.app',
             'Certified Financial Planner & Budgeting Coach',
             'Student Budgeting & Cost Cutting',
             4,
@@ -310,14 +310,14 @@ FROM (
     VALUES
         (
             'andrei.m@balanceup.app',
-            'moderator@balanceup.app',
+            'mihai.radulescu@balanceup.app',
             'Looking to organize my student rent and reduce weekend delivery spending.',
             5.0,
             'The 3-Month Starter Plan helped me organize my rent and stop overspending on delivery. Super practical!'
         ),
         (
             'simona.v@balanceup.app',
-            'moderator@balanceup.app',
+            'mihai.radulescu@balanceup.app',
             'Want a realistic savings routine on a part-time student budget.',
             4.8,
             'Practical and realistic. Built my first 500 RON emergency fund in 2 months.'

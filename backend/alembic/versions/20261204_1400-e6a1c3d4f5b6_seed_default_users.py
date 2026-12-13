@@ -26,9 +26,9 @@ SEED_USERS: tuple[tuple[str, str, str, str], ...] = (
         "admin",
     ),
     (
-        "moderator@balanceup.app",
+        "mihai.radulescu@balanceup.app",
         "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
-        "BalanceUp Moderator",
+        "Mihai Radulescu",
         "moderator",
     ),
 )

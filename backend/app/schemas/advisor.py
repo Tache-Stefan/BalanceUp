@@ -1,9 +1,12 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.enums import ConsultationStatus, PaymentStatus, VerificationStatus
+
+PlanDurationUnit = Literal["days", "months"]
 
 
 class AdvisorReviewItem(BaseModel):
@@ -38,6 +41,8 @@ class AdvisorCatalogItem(BaseModel):
     plan_highlights: list[str]
     consultation_price: float
     currency: str = "RON"
+    plan_duration_value: int = 30
+    plan_duration_unit: PlanDurationUnit = "days"
     consultation_duration_min: int | None = None
     availability_notes: str | None = None
     verification_status: VerificationStatus
@@ -49,16 +54,68 @@ class AdvisorCatalogItem(BaseModel):
     active_mentees_count: int = 0
     completed_plans_count: int = 0
     is_client: bool = False
+    is_active_client: bool = False
+    active_enrollment_ends_at: datetime | None = None
     has_reviewed: bool = False
     advisor_contact: str | None = None
     reviews: list[AdvisorReviewItem] = Field(default_factory=list)
 
 
+class EnrollmentPaymentSummary(BaseModel):
+    """Payment metadata attached to a student plan enrollment."""
+
+    payment_id: int
+    provider: str
+    provider_payment_id: str | None = None
+    amount: float
+    currency: str
+    status: PaymentStatus
+    paid_at: datetime | None = None
+
+
+class StudentPlanEnrollmentItem(BaseModel):
+    """Snapshot of a student's active or historical saving plan enrollment."""
+
+    consultation_id: int
+    advisor_id: int
+    advisor_name: str
+    advisor_headline: str | None = None
+    advisor_specialization: str | None = None
+    advisor_contact: str | None = None
+    plan_title: str
+    plan_highlights: list[str] = Field(default_factory=list)
+    price: float
+    currency: str = "RON"
+    duration_value: int = 30
+    duration_unit: PlanDurationUnit = "days"
+    status: ConsultationStatus
+    is_active: bool = False
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    completed_at: datetime | None = None
+    created_at: datetime
+    user_message: str | None = None
+    has_reviewed: bool = False
+    review_rating: float | None = None
+    review_comment: str | None = None
+    advisor_reply: str | None = None
+    payment: EnrollmentPaymentSummary | None = None
+
+
+class StudentEnrollmentsResponse(BaseModel):
+    """Authenticated user's currently active advisor plan and historical enrollments."""
+
+    active_enrollment: StudentPlanEnrollmentItem | None = None
+    history: list[StudentPlanEnrollmentItem] = Field(default_factory=list)
+
+
 class AdvisorMarketplaceResponse(BaseModel):
-    """Student marketplace response containing listed advisors and recent student reviews."""
+    """Student marketplace response containing listed advisors, reviews, and user enrollments."""
 
     advisors: list[AdvisorCatalogItem]
     recent_reviews: list[AdvisorReviewItem]
+    active_enrollment: StudentPlanEnrollmentItem | None = None
+    enrollment_history: list[StudentPlanEnrollmentItem] = Field(default_factory=list)
 
 
 class ModeratorAdvisorDashboardResponse(BaseModel):
@@ -74,6 +131,8 @@ class AdvisorProfileUpdateRequest(BaseModel):
     bio: str = Field(..., min_length=10, max_length=2000)
     plan_title: str = Field(..., min_length=3, max_length=160)
     consultation_price: Decimal = Field(..., gt=0, le=50000)
+    plan_duration_value: int | None = Field(default=None, ge=1, le=1825)
+    plan_duration_unit: PlanDurationUnit | None = None
     plan_highlights: list[str] = Field(default_factory=list, max_length=8)
     is_listed: bool = True
     headline: str | None = Field(default=None, max_length=160)
@@ -113,6 +172,16 @@ class AdvisorProfileUpdateRequest(BaseModel):
             return cleaned
         return value
 
+    @model_validator(mode="after")
+    def validate_duration_range(self) -> "AdvisorProfileUpdateRequest":
+        if (
+            self.plan_duration_unit == "months"
+            and self.plan_duration_value is not None
+            and self.plan_duration_value > 60
+        ):
+            raise ValueError("Month-based plan duration cannot exceed 60 months.")
+        return self
+
 
 class MockPlanPurchaseRequest(BaseModel):
     """Optional note when a student purchases an advisor's saving plan via mocked checkout."""
@@ -137,6 +206,10 @@ class MockPlanPurchaseResponse(BaseModel):
     plan_title: str
     amount: float
     currency: str
+    duration_value: int
+    duration_unit: PlanDurationUnit
+    starts_at: datetime
+    ends_at: datetime
     provider: str
     payment_status: PaymentStatus
     consultation_status: ConsultationStatus
