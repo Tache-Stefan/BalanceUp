@@ -53,7 +53,7 @@ function renderArticlesPage(role: AuthUser["role"] = "user", userId = 10) {
   const user: AuthUser = {
     id: userId,
     email: `${role}@balanceup.app`,
-    display_name: role === "moderator" ? "BalanceUp Moderator" : "Maria",
+    display_name: role === "moderator" ? "Mihai Radulescu" : "Maria",
     role,
     is_active: true,
     current_streak_days: 5,

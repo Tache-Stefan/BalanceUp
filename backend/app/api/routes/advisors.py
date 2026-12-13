@@ -14,12 +14,14 @@ from app.schemas.advisor import (
     MockPlanPurchaseRequest,
     MockPlanPurchaseResponse,
     ModeratorAdvisorDashboardResponse,
+    StudentEnrollmentsResponse,
 )
 from app.services.advisor_service import (
     AdvisorConflictError,
     AdvisorForbiddenError,
     AdvisorNotFoundError,
     get_moderator_dashboard,
+    get_student_enrollments,
     list_marketplace_advisors,
     purchase_saving_plan_mock,
     reply_to_advisor_review,
@@ -36,8 +38,21 @@ def list_advisors_endpoint(
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ) -> AdvisorMarketplaceResponse:
-    """List verified, publicly listed financial advisors and recent student reviews."""
+    """List verified, publicly listed financial advisors, recent reviews, and user enrollments."""
     return list_marketplace_advisors(db, current_user, search=search)
+
+
+@router.get(
+    "/my-plans",
+    response_model=StudentEnrollmentsResponse,
+    status_code=status.HTTP_200_OK,
+)
+def get_my_plan_enrollments_endpoint(
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+) -> StudentEnrollmentsResponse:
+    """Return the authenticated user's currently active advisor plan and enrollment history."""
+    return get_student_enrollments(db, current_user)
 
 
 @router.get(
@@ -64,7 +79,13 @@ def update_my_advisor_profile_endpoint(
     db: Session = Depends(get_db),
 ) -> ModeratorAdvisorDashboardResponse:
     """Create or update the authenticated moderator's public advisor profile and saving plan."""
-    return upsert_moderator_profile(db, current_user, payload)
+    try:
+        return upsert_moderator_profile(db, current_user, payload)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
 
 
 @router.post(

@@ -5,6 +5,7 @@ import type {
   AdvisorReviewPayload,
   MockPlanPurchaseResponse,
   ModeratorAdvisorDashboardResponse,
+  StudentEnrollmentsResponse,
 } from "../types/advisor";
 import { apiRequest } from "./api";
 
@@ -15,6 +16,13 @@ export async function listAdvisors(search?: string): Promise<AdvisorMarketplaceR
   }
   const query = params.toString();
   return apiRequest<AdvisorMarketplaceResponse>(`/api/v1/advisors${query ? `?${query}` : ""}`, {
+    method: "GET",
+    auth: true,
+  });
+}
+
+export async function getMyPlanEnrollments(): Promise<StudentEnrollmentsResponse> {
+  return apiRequest<StudentEnrollmentsResponse>("/api/v1/advisors/my-plans", {
     method: "GET",
     auth: true,
   });

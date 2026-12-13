@@ -9,6 +9,7 @@ import type {
   AdvisorMarketplaceResponse,
   AdvisorReviewItem,
   ModeratorAdvisorDashboardResponse,
+  StudentPlanEnrollmentItem,
 } from "../types/advisor";
 import type { AuthUser } from "../types/auth";
 import { AdvisorsPage } from "./AdvisorsPage";
@@ -47,6 +48,8 @@ const SAMPLE_ADVISOR: AdvisorCatalogItem = {
   ],
   consultation_price: 99,
   currency: "RON",
+  plan_duration_value: 3,
+  plan_duration_unit: "months",
   consultation_duration_min: 45,
   availability_notes: "Mon-Fri 16:00-20:00 EET",
   verification_status: "approved",
@@ -58,14 +61,85 @@ const SAMPLE_ADVISOR: AdvisorCatalogItem = {
   active_mentees_count: 24,
   completed_plans_count: 18,
   is_client: false,
+  is_active_client: false,
+  active_enrollment_ends_at: null,
   has_reviewed: false,
   advisor_contact: null,
   reviews: [SAMPLE_REVIEW],
 };
 
+const SECOND_ADVISOR: AdvisorCatalogItem = {
+  ...SAMPLE_ADVISOR,
+  user_id: 21,
+  display_name: "Elena Dumitru",
+  specialization: "Emergency Fund & Saving Discipline",
+  plan_title: "30-Day Emergency Buffer",
+  consultation_price: 120,
+  plan_duration_value: 30,
+  plan_duration_unit: "days",
+  reviews: [],
+  reviews_count: 0,
+};
+
+const ACTIVE_ENROLLMENT: StudentPlanEnrollmentItem = {
+  consultation_id: 300,
+  advisor_id: 20,
+  advisor_name: "Alex Popescu",
+  advisor_headline: "Certified Financial Planner & Budgeting Coach",
+  advisor_specialization: "Student Budgeting & Cost Cutting",
+  advisor_contact: "alex@balanceup.app",
+  plan_title: "3-Month Student Starter Plan",
+  plan_highlights: SAMPLE_ADVISOR.plan_highlights,
+  price: 99,
+  currency: "RON",
+  duration_value: 3,
+  duration_unit: "months",
+  status: "confirmed",
+  is_active: true,
+  starts_at: "2026-12-10T10:00:00Z",
+  ends_at: "2027-03-10T10:00:00Z",
+  completed_at: null,
+  created_at: "2026-12-10T10:00:00Z",
+  user_message: "Cut delivery spending.",
+  has_reviewed: false,
+  review_rating: null,
+  review_comment: null,
+  advisor_reply: null,
+  payment: {
+    payment_id: 400,
+    provider: "mock_stripe",
+    provider_payment_id: "mock_cs_123",
+    amount: 99,
+    currency: "RON",
+    status: "succeeded",
+    paid_at: "2026-12-10T10:00:00Z",
+  },
+};
+
+const COMPLETED_HISTORY_ENROLLMENT: StudentPlanEnrollmentItem = {
+  ...ACTIVE_ENROLLMENT,
+  consultation_id: 250,
+  advisor_id: 21,
+  advisor_name: "Elena Dumitru",
+  advisor_specialization: "Emergency Fund & Saving Discipline",
+  advisor_contact: "elena@balanceup.app",
+  plan_title: "30-Day Emergency Buffer",
+  price: 120,
+  duration_value: 30,
+  duration_unit: "days",
+  status: "completed",
+  is_active: false,
+  starts_at: "2026-10-01T10:00:00Z",
+  ends_at: "2026-10-31T10:00:00Z",
+  completed_at: "2026-10-31T10:00:00Z",
+  created_at: "2026-10-01T10:00:00Z",
+};
+
 const MARKETPLACE_RESPONSE: AdvisorMarketplaceResponse = {
   advisors: [SAMPLE_ADVISOR],
   recent_reviews: [SAMPLE_REVIEW],
+  active_enrollment: null,
+  enrollment_history: [],
 };
 
 const MODERATOR_DASHBOARD_RESPONSE: ModeratorAdvisorDashboardResponse = {
@@ -151,22 +225,33 @@ describe("AdvisorsPage", () => {
     expect(screen.getByText("Background & Education")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Write a Review/i })).toBeDisabled();
 
-    // After purchase, refresh marketplace to show unlocked client state
-    vi.mocked(advisorService.listAdvisors).mockResolvedValueOnce({
+    // After purchase, refresh marketplace to show unlocked client state and active enrollment
+    vi.mocked(advisorService.listAdvisors).mockResolvedValue({
       advisors: [
         {
           ...SAMPLE_ADVISOR,
           is_client: true,
+          is_active_client: true,
           advisor_contact: "alex@balanceup.app",
         },
       ],
       recent_reviews: [SAMPLE_REVIEW],
+      active_enrollment: ACTIVE_ENROLLMENT,
+      enrollment_history: [],
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Buy Saving Plan \(99 RON\)/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Select Saving Plan \(99 RON/i }));
+
+    fireEvent.change(screen.getByLabelText(/Your financial goal or note/i), {
+      target: { value: "Cut delivery spending." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Confirm & Activate Plan \(99 RON\)/i }));
 
     await waitFor(() => {
-      expect(advisorService.purchaseSavingPlanMock).toHaveBeenCalledWith(20);
+      expect(advisorService.purchaseSavingPlanMock).toHaveBeenCalledWith(
+        20,
+        "Cut delivery spending.",
+      );
     });
     expect(await screen.findByText(/alex@balanceup\.app/i)).toBeInTheDocument();
 
@@ -185,6 +270,42 @@ describe("AdvisorsPage", () => {
         comment: "Clear budget structure that helped immediately.",
       });
     });
+
+    fireEvent.click(screen.getByRole("button", { name: /Open in My Plan & History/i }));
+    expect(await screen.findByText("Your Active Saving Plan")).toBeInTheDocument();
+    expect(screen.getByText(/Cut delivery spending\./i)).toBeInTheDocument();
+  });
+
+  it("shows My Plan & History, blocks enrolling in a second advisor while active, and lists history", async () => {
+    vi.mocked(advisorService.listAdvisors).mockResolvedValue({
+      advisors: [
+        {
+          ...SAMPLE_ADVISOR,
+          is_client: true,
+          is_active_client: true,
+          advisor_contact: "alex@balanceup.app",
+        },
+        SECOND_ADVISOR,
+      ],
+      recent_reviews: [SAMPLE_REVIEW],
+      active_enrollment: ACTIVE_ENROLLMENT,
+      enrollment_history: [COMPLETED_HISTORY_ENROLLMENT],
+    });
+
+    renderAdvisorsPage("user");
+
+    expect(await screen.findByText("CURRENTLY ENROLLED")).toBeInTheDocument();
+
+    // Open second advisor modal: purchasing is blocked by active plan
+    const viewButtons = screen.getAllByRole("button", { name: /View Profile/i });
+    fireEvent.click(viewButtons[viewButtons.length - 1]);
+    expect(await screen.findByText(/You already have an active plan/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /View Current Active Plan/i }));
+
+    expect(await screen.findByText("Your Active Saving Plan")).toBeInTheDocument();
+    expect(screen.getByText("Plan History (1)")).toBeInTheDocument();
+    expect(screen.getByText("30-Day Emergency Buffer")).toBeInTheDocument();
+    expect(screen.getByText("Completed")).toBeInTheDocument();
   });
 
   it("renders moderator workspace, edits profile, and replies to a review", async () => {
@@ -220,6 +341,12 @@ describe("AdvisorsPage", () => {
     fireEvent.change(screen.getByLabelText("Plan Pricing"), {
       target: { value: "125" },
     });
+    fireEvent.change(screen.getByLabelText("Plan Duration"), {
+      target: { value: "45" },
+    });
+    fireEvent.change(screen.getByLabelText("Duration unit"), {
+      target: { value: "days" },
+    });
     fireEvent.click(screen.getByRole("button", { name: /Save Changes/i }));
 
     await waitFor(() => {
@@ -227,6 +354,8 @@ describe("AdvisorsPage", () => {
         expect.objectContaining({
           plan_title: "Updated Starter Plan",
           consultation_price: 125,
+          plan_duration_value: 45,
+          plan_duration_unit: "days",
           is_listed: true,
         }),
       );

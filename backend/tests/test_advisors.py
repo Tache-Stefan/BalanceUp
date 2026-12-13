@@ -1,11 +1,12 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token, hash_password
-from app.models.enums import UserRole, VerificationStatus
+from app.models.consultation import ConsultationRequest
+from app.models.enums import ConsultationStatus, UserRole, VerificationStatus
 from app.models.user import ModeratorProfile, User
 
 
@@ -38,6 +39,8 @@ def _create_verified_advisor(
     display_name: str,
     plan_title: str = "3-Month Student Starter Plan",
     price: Decimal = Decimal("99.00"),
+    plan_duration_value: int = 3,
+    plan_duration_unit: str = "months",
     specialization: str = "Student Budgeting & Cost Cutting",
     is_listed: bool = True,
     verification_status: VerificationStatus = VerificationStatus.APPROVED,
@@ -64,6 +67,8 @@ def _create_verified_advisor(
             "Complete habit tracker action plan",
         ],
         consultation_price=price,
+        plan_duration_value=plan_duration_value,
+        plan_duration_unit=plan_duration_unit,
         consultation_duration_min=45,
         is_listed=is_listed,
         verification_status=verification_status,
@@ -302,3 +307,160 @@ def test_moderator_dashboard_and_profile_update_rbac(
     # Unlisted advisor disappears from student marketplace
     market_resp = client.get("/api/v1/advisors", headers=student_headers)
     assert advisor.id not in {item["user_id"] for item in market_resp.json()["advisors"]}
+
+
+def test_single_active_plan_snapshot_history_and_expiration(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    admin, _ = _create_user(
+        db_session,
+        email="admin.hist@example.com",
+        display_name="Admin Hist",
+        role=UserRole.ADMIN,
+    )
+    student, student_headers = _create_user(
+        db_session,
+        email="student.hist@example.com",
+        display_name="Ioana T.",
+    )
+    advisor_one, advisor_one_headers = _create_verified_advisor(
+        db_session,
+        admin=admin,
+        email="alex.hist@example.com",
+        display_name="Alex Popescu",
+        plan_title="45-Day Cash Flow Reset",
+        price=Decimal("110.00"),
+        plan_duration_value=45,
+        plan_duration_unit="days",
+    )
+    advisor_two, _ = _create_verified_advisor(
+        db_session,
+        admin=admin,
+        email="elena.hist@example.com",
+        display_name="Elena Dumitru",
+        plan_title="2-Month Buffer Plan",
+        price=Decimal("150.00"),
+        plan_duration_value=2,
+        plan_duration_unit="months",
+    )
+
+    # Empty enrollment state initially
+    initial_plans = client.get("/api/v1/advisors/my-plans", headers=student_headers)
+    assert initial_plans.status_code == 200
+    assert initial_plans.json()["active_enrollment"] is None
+    assert initial_plans.json()["history"] == []
+
+    # Enroll in Advisor One's 45-day plan
+    buy_one = client.post(
+        f"/api/v1/advisors/{advisor_one.id}/purchase",
+        headers=student_headers,
+        json={"message": "Focus on cutting food delivery expenses."},
+    )
+    assert buy_one.status_code == 201
+    buy_one_data = buy_one.json()
+    assert buy_one_data["duration_value"] == 45
+    assert buy_one_data["duration_unit"] == "days"
+    starts_at = datetime.fromisoformat(buy_one_data["starts_at"])
+    ends_at = datetime.fromisoformat(buy_one_data["ends_at"])
+    assert (ends_at - starts_at).days == 45
+
+    # Single active plan rule blocks buying from Advisor Two while Advisor One's plan is active
+    blocked_second = client.post(
+        f"/api/v1/advisors/{advisor_two.id}/purchase",
+        headers=student_headers,
+    )
+    assert blocked_second.status_code == 409
+
+    # Advisor One updates their plan title/price/duration; existing student's snapshot stays intact
+    update_resp = client.put(
+        "/api/v1/advisors/me",
+        headers=advisor_one_headers,
+        json={
+            "bio": "Updated bio with new coaching format for students.",
+            "plan_title": "Brand New 6-Month VIP Plan",
+            "consultation_price": 299,
+            "plan_duration_value": 6,
+            "plan_duration_unit": "months",
+            "plan_highlights": ["VIP coaching"],
+            "is_listed": True,
+        },
+    )
+    assert update_resp.status_code == 200
+    assert update_resp.json()["profile"]["plan_duration_value"] == 6
+    assert update_resp.json()["profile"]["plan_duration_unit"] == "months"
+
+    my_plans = client.get("/api/v1/advisors/my-plans", headers=student_headers)
+    assert my_plans.status_code == 200
+    active = my_plans.json()["active_enrollment"]
+    assert active is not None
+    assert active["advisor_id"] == advisor_one.id
+    assert active["plan_title"] == "45-Day Cash Flow Reset"
+    assert active["price"] == 110.0
+    assert active["duration_value"] == 45
+    assert active["duration_unit"] == "days"
+    assert active["user_message"] == "Focus on cutting food delivery expenses."
+    assert active["payment"]["status"] == "succeeded"
+
+    # Simulate period expiration
+    consultation = db_session.get(ConsultationRequest, buy_one_data["consultation_id"])
+    assert consultation is not None
+    consultation.ends_at = datetime.now(UTC) - timedelta(hours=2)
+    db_session.commit()
+
+    # Fetching plans transitions expired plan into completed history and clears active slot
+    after_expiry = client.get("/api/v1/advisors/my-plans", headers=student_headers)
+    assert after_expiry.status_code == 200
+    assert after_expiry.json()["active_enrollment"] is None
+    assert len(after_expiry.json()["history"]) == 1
+    expired_entry = after_expiry.json()["history"][0]
+    assert expired_entry["consultation_id"] == buy_one_data["consultation_id"]
+    assert expired_entry["status"] == ConsultationStatus.COMPLETED.value
+    assert expired_entry["is_active"] is False
+
+    # Student can now enroll in Advisor Two's plan
+    buy_two = client.post(
+        f"/api/v1/advisors/{advisor_two.id}/purchase",
+        headers=student_headers,
+    )
+    assert buy_two.status_code == 201
+    assert buy_two.json()["duration_value"] == 2
+    assert buy_two.json()["duration_unit"] == "months"
+
+    final_plans = client.get("/api/v1/advisors/my-plans", headers=student_headers).json()
+    assert final_plans["active_enrollment"]["advisor_id"] == advisor_two.id
+    assert len(final_plans["history"]) == 1
+    assert final_plans["history"][0]["advisor_id"] == advisor_one.id
+
+
+def test_moderator_duration_validation_rejects_excessive_months(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    admin, _ = _create_user(
+        db_session,
+        email="admin.dur@example.com",
+        display_name="Admin Dur",
+        role=UserRole.ADMIN,
+    )
+    _, advisor_headers = _create_verified_advisor(
+        db_session,
+        admin=admin,
+        email="alex.dur@example.com",
+        display_name="Alex Dur",
+    )
+
+    bad_resp = client.put(
+        "/api/v1/advisors/me",
+        headers=advisor_headers,
+        json={
+            "bio": "Valid bio with enough characters for validation.",
+            "plan_title": "Too Long Plan",
+            "consultation_price": 100,
+            "plan_duration_value": 61,
+            "plan_duration_unit": "months",
+            "plan_highlights": ["Budget review"],
+            "is_listed": True,
+        },
+    )
+    assert bad_resp.status_code == 422

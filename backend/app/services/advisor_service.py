@@ -1,4 +1,5 @@
-from datetime import UTC, datetime
+import calendar
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -15,9 +16,13 @@ from app.schemas.advisor import (
     AdvisorReviewCreateRequest,
     AdvisorReviewItem,
     AdvisorReviewReplyRequest,
+    EnrollmentPaymentSummary,
     MockPlanPurchaseRequest,
     MockPlanPurchaseResponse,
     ModeratorAdvisorDashboardResponse,
+    PlanDurationUnit,
+    StudentEnrollmentsResponse,
+    StudentPlanEnrollmentItem,
 )
 
 
@@ -40,13 +45,66 @@ DEFAULT_PLAN_HIGHLIGHTS: list[str] = [
 ]
 
 
+def _normalize_duration_unit(unit: str | None) -> PlanDurationUnit:
+    return "months" if unit == "months" else "days"
+
+
+def _add_plan_duration(starts_at: datetime, value: int, unit: PlanDurationUnit) -> datetime:
+    if unit == "months":
+        total_months = (starts_at.year * 12 + (starts_at.month - 1)) + value
+        target_year = total_months // 12
+        target_month = (total_months % 12) + 1
+        max_day = calendar.monthrange(target_year, target_month)[1]
+        return starts_at.replace(
+            year=target_year,
+            month=target_month,
+            day=min(starts_at.day, max_day),
+        )
+    return starts_at + timedelta(days=value)
+
+
+def sync_expired_enrollments(
+    db: Session,
+    *,
+    user_id: int | None = None,
+    moderator_id: int | None = None,
+    now: datetime | None = None,
+) -> int:
+    """Transition confirmed enrollments past their ends_at timestamp into completed status."""
+    ref_now = now or datetime.now(UTC)
+    stmt = select(ConsultationRequest).where(
+        ConsultationRequest.status == ConsultationStatus.CONFIRMED,
+        ConsultationRequest.ends_at.is_not(None),
+        ConsultationRequest.ends_at <= ref_now,
+    )
+    if user_id is not None:
+        stmt = stmt.where(ConsultationRequest.user_id == user_id)
+    if moderator_id is not None:
+        stmt = stmt.where(ConsultationRequest.moderator_id == moderator_id)
+
+    expired_rows = db.scalars(stmt).all()
+    if not expired_rows:
+        return 0
+
+    for item in expired_rows:
+        item.status = ConsultationStatus.COMPLETED
+        item.completed_at = item.ends_at or ref_now
+
+    db.commit()
+    return len(expired_rows)
+
+
 def _serialize_review(request: ConsultationRequest) -> AdvisorReviewItem:
     advisor_user = request.moderator.user if request.moderator else None
     advisor_name = advisor_user.display_name if advisor_user else "Financial Advisor"
     plan_title = (
-        request.moderator.plan_title
-        if request.moderator and request.moderator.plan_title
-        else "Personalized Saving Plan"
+        request.plan_title_snapshot
+        or (
+            request.moderator.plan_title
+            if request.moderator and request.moderator.plan_title
+            else None
+        )
+        or "Personalized Saving Plan"
     )
     student_name = request.user.display_name if request.user else "Student"
     return AdvisorReviewItem(
@@ -61,6 +119,127 @@ def _serialize_review(request: ConsultationRequest) -> AdvisorReviewItem:
         created_at=request.review_created_at or request.created_at,
         advisor_reply=request.advisor_reply,
         advisor_replied_at=request.advisor_replied_at,
+    )
+
+
+def _serialize_enrollment(
+    request: ConsultationRequest,
+    *,
+    now: datetime,
+) -> StudentPlanEnrollmentItem:
+    profile = request.moderator
+    advisor_user = profile.user if profile else None
+    advisor_name = advisor_user.display_name if advisor_user else "Financial Advisor"
+
+    payments = sorted(
+        request.payments,
+        key=lambda item: (
+            1 if item.status == PaymentStatus.SUCCEEDED else 0,
+            item.paid_at or item.created_at,
+            item.id,
+        ),
+        reverse=True,
+    )
+    latest_payment = payments[0] if payments else None
+
+    plan_title = (
+        request.plan_title_snapshot
+        or (profile.plan_title if profile and profile.plan_title else None)
+        or "Personalized Saving Plan"
+    )
+    if request.plan_highlights_snapshot is not None:
+        highlights = list(request.plan_highlights_snapshot)
+    elif profile and profile.plan_highlights:
+        highlights = list(profile.plan_highlights)
+    else:
+        highlights = []
+
+    if request.plan_price_snapshot is not None:
+        price = float(request.plan_price_snapshot)
+    elif latest_payment is not None:
+        price = float(latest_payment.amount)
+    elif profile and profile.consultation_price is not None:
+        price = float(profile.consultation_price)
+    else:
+        price = 99.0
+
+    currency = (
+        request.plan_currency_snapshot
+        or (latest_payment.currency.strip() if latest_payment else None)
+        or "RON"
+    )
+    duration_value = (
+        request.plan_duration_value_snapshot
+        or (profile.plan_duration_value if profile else None)
+        or 30
+    )
+    duration_unit = _normalize_duration_unit(
+        request.plan_duration_unit_snapshot or (profile.plan_duration_unit if profile else None)
+    )
+
+    is_active = request.status == ConsultationStatus.CONFIRMED and (
+        request.ends_at is None or request.ends_at > now
+    )
+    can_view_contact = request.status in (
+        ConsultationStatus.CONFIRMED,
+        ConsultationStatus.COMPLETED,
+    )
+    advisor_contact = (
+        (advisor_user.email if advisor_user else None) or request.moderator_contact
+        if can_view_contact
+        else None
+    )
+    effective_starts_at = request.starts_at or (
+        request.responded_at or request.created_at
+        if request.status in (ConsultationStatus.CONFIRMED, ConsultationStatus.COMPLETED)
+        else None
+    )
+    effective_ends_at = request.ends_at or (
+        _add_plan_duration(effective_starts_at, duration_value, duration_unit)
+        if effective_starts_at is not None
+        and request.status in (ConsultationStatus.CONFIRMED, ConsultationStatus.COMPLETED)
+        else None
+    )
+
+    payment_summary = (
+        EnrollmentPaymentSummary(
+            payment_id=latest_payment.id,
+            provider=latest_payment.provider,
+            provider_payment_id=latest_payment.provider_payment_id,
+            amount=float(latest_payment.amount),
+            currency=latest_payment.currency.strip(),
+            status=latest_payment.status,
+            paid_at=latest_payment.paid_at,
+        )
+        if latest_payment is not None
+        else None
+    )
+
+    return StudentPlanEnrollmentItem(
+        consultation_id=request.id,
+        advisor_id=request.moderator_id,
+        advisor_name=advisor_name,
+        advisor_headline=profile.headline if profile else None,
+        advisor_specialization=profile.specialization if profile else None,
+        advisor_contact=advisor_contact,
+        plan_title=plan_title,
+        plan_highlights=highlights,
+        price=price,
+        currency=currency,
+        duration_value=duration_value,
+        duration_unit=duration_unit,
+        status=request.status,
+        is_active=is_active,
+        starts_at=effective_starts_at,
+        ends_at=effective_ends_at,
+        completed_at=request.completed_at,
+        created_at=request.created_at,
+        user_message=request.message,
+        has_reviewed=request.review_rating is not None,
+        review_rating=float(request.review_rating) if request.review_rating is not None else None,
+        review_comment=request.review_comment,
+        advisor_reply=request.advisor_reply,
+        payment=payment_summary,
     )
 
 
@@ -106,7 +285,12 @@ def _build_advisor_item(
         if item.user_id == current_user.id
         and item.status in (ConsultationStatus.CONFIRMED, ConsultationStatus.COMPLETED)
     ]
+    active_requests = [
+        item for item in client_requests if item.status == ConsultationStatus.CONFIRMED
+    ]
     is_client = len(client_requests) > 0
+    is_active_client = len(active_requests) > 0
+    active_enrollment_ends_at = active_requests[0].ends_at if active_requests else None
     has_reviewed = any(item.review_rating is not None for item in client_requests)
 
     can_view_contact = (
@@ -130,6 +314,8 @@ def _build_advisor_item(
         plan_highlights=highlights,
         consultation_price=float(profile.consultation_price or Decimal("99.00")),
         currency="RON",
+        plan_duration_value=profile.plan_duration_value or 30,
+        plan_duration_unit=_normalize_duration_unit(profile.plan_duration_unit),
         consultation_duration_min=profile.consultation_duration_min,
         availability_notes=profile.availability_notes,
         verification_status=profile.verification_status,
@@ -141,9 +327,49 @@ def _build_advisor_item(
         active_mentees_count=active_mentees_count,
         completed_plans_count=completed_plans_count,
         is_client=is_client,
+        is_active_client=is_active_client,
+        active_enrollment_ends_at=active_enrollment_ends_at,
         has_reviewed=has_reviewed,
         advisor_contact=advisor_contact,
         reviews=reviews,
+    )
+
+
+def get_student_enrollments(
+    db: Session,
+    current_user: User,
+) -> StudentEnrollmentsResponse:
+    """Return the user's currently active advisor plan (at most one) and enrollment history."""
+    now = datetime.now(UTC)
+    sync_expired_enrollments(db, user_id=current_user.id, now=now)
+
+    rows = (
+        db.scalars(
+            select(ConsultationRequest)
+            .options(
+                joinedload(ConsultationRequest.moderator).joinedload(ModeratorProfile.user),
+                joinedload(ConsultationRequest.payments),
+            )
+            .where(ConsultationRequest.user_id == current_user.id)
+            .order_by(ConsultationRequest.created_at.desc(), ConsultationRequest.id.desc())
+        )
+        .unique()
+        .all()
+    )
+
+    active_enrollment: StudentPlanEnrollmentItem | None = None
+    history: list[StudentPlanEnrollmentItem] = []
+
+    for row in rows:
+        serialized = _serialize_enrollment(row, now=now)
+        if serialized.is_active and active_enrollment is None:
+            active_enrollment = serialized
+        else:
+            history.append(serialized)
+
+    return StudentEnrollmentsResponse(
+        active_enrollment=active_enrollment,
+        history=history,
     )
 
 
@@ -153,7 +379,10 @@ def list_marketplace_advisors(
     *,
     search: str | None = None,
 ) -> AdvisorMarketplaceResponse:
-    """List verified, publicly listed advisors with saving plans and recent student reviews."""
+    """List verified, publicly listed advisors, reviews, and current user's enrollments."""
+    now = datetime.now(UTC)
+    sync_expired_enrollments(db, now=now)
+    enrollments = get_student_enrollments(db, current_user)
     stmt = (
         select(ModeratorProfile)
         .join(User, User.id == ModeratorProfile.user_id)
@@ -240,6 +469,8 @@ def list_marketplace_advisors(
     return AdvisorMarketplaceResponse(
         advisors=advisor_items,
         recent_reviews=recent_reviews,
+        active_enrollment=enrollments.active_enrollment,
+        enrollment_history=enrollments.history,
     )
 
 
@@ -248,6 +479,7 @@ def get_moderator_dashboard(
     current_user: User,
 ) -> ModeratorAdvisorDashboardResponse:
     """Return the authenticated moderator's advisor profile, plan summary, and feedback."""
+    sync_expired_enrollments(db, moderator_id=current_user.id)
     profile = db.scalar(
         select(ModeratorProfile)
         .options(joinedload(ModeratorProfile.user))
@@ -268,6 +500,8 @@ def get_moderator_dashboard(
             plan_highlights=list(DEFAULT_PLAN_HIGHLIGHTS),
             consultation_price=99.0,
             currency="RON",
+            plan_duration_value=30,
+            plan_duration_unit="days",
             consultation_duration_min=45,
             availability_notes=None,
             verification_status=VerificationStatus.PENDING,
@@ -279,6 +513,8 @@ def get_moderator_dashboard(
             active_mentees_count=0,
             completed_plans_count=0,
             is_client=False,
+            is_active_client=False,
+            active_enrollment_ends_at=None,
             has_reviewed=False,
             advisor_contact=current_user.email,
             reviews=[],
@@ -316,6 +552,18 @@ def upsert_moderator_profile(
     )
 
     highlights = payload.plan_highlights or list(DEFAULT_PLAN_HIGHLIGHTS)
+    resolved_duration_value = (
+        payload.plan_duration_value
+        if payload.plan_duration_value is not None
+        else (profile.plan_duration_value if profile is not None else 30)
+    )
+    resolved_duration_unit = _normalize_duration_unit(
+        payload.plan_duration_unit
+        if payload.plan_duration_unit is not None
+        else (profile.plan_duration_unit if profile is not None else "days")
+    )
+    if resolved_duration_unit == "months" and resolved_duration_value > 60:
+        raise ValueError("Month-based plan duration cannot exceed 60 months.")
 
     if profile is None:
         accreditation_text = payload.accreditation_details or payload.bio
@@ -333,6 +581,8 @@ def upsert_moderator_profile(
             plan_title=payload.plan_title,
             plan_highlights=highlights,
             consultation_price=payload.consultation_price,
+            plan_duration_value=resolved_duration_value,
+            plan_duration_unit=resolved_duration_unit,
             consultation_duration_min=45,
             is_listed=payload.is_listed,
             verification_status=VerificationStatus.PENDING,
@@ -342,6 +592,8 @@ def upsert_moderator_profile(
         profile.bio = payload.bio
         profile.plan_title = payload.plan_title
         profile.consultation_price = payload.consultation_price
+        profile.plan_duration_value = resolved_duration_value
+        profile.plan_duration_unit = resolved_duration_unit
         profile.plan_highlights = highlights
         profile.is_listed = payload.is_listed
         if payload.headline is not None:
@@ -386,21 +638,26 @@ def purchase_saving_plan_mock(
     if profile is None or profile.consultation_price is None:
         raise AdvisorNotFoundError("Advisor or saving plan not found.")
 
+    now = datetime.now(UTC)
+    sync_expired_enrollments(db, user_id=current_user.id, now=now)
+
     existing_active = db.scalar(
         select(ConsultationRequest).where(
             ConsultationRequest.user_id == current_user.id,
-            ConsultationRequest.moderator_id == advisor_id,
-            ConsultationRequest.status.in_(
-                (ConsultationStatus.CONFIRMED, ConsultationStatus.COMPLETED)
-            ),
+            ConsultationRequest.status == ConsultationStatus.CONFIRMED,
         )
     )
     if existing_active is not None:
         raise AdvisorConflictError(
-            "You have already purchased this advisor's saving plan and can leave a review."
+            "You already have an active saving plan. You can enroll in a new plan once your "
+            "current period expires."
         )
 
-    now = datetime.now(UTC)
+    duration_value = profile.plan_duration_value or 30
+    duration_unit = _normalize_duration_unit(profile.plan_duration_unit)
+    starts_at = now
+    ends_at = _add_plan_duration(starts_at, duration_value, duration_unit)
+
     advisor_email = profile.user.email if profile.user else "advisor@balanceup.app"
     consultation = ConsultationRequest(
         user_id=current_user.id,
@@ -410,6 +667,14 @@ def purchase_saving_plan_mock(
         user_contact=current_user.email,
         moderator_contact=advisor_email,
         responded_at=now,
+        plan_title_snapshot=profile.plan_title,
+        plan_highlights_snapshot=list(profile.plan_highlights) if profile.plan_highlights else [],
+        plan_price_snapshot=profile.consultation_price,
+        plan_currency_snapshot="RON",
+        plan_duration_value_snapshot=duration_value,
+        plan_duration_unit_snapshot=duration_unit,
+        starts_at=starts_at,
+        ends_at=ends_at,
     )
     db.add(consultation)
     db.flush()
@@ -435,6 +700,10 @@ def purchase_saving_plan_mock(
         plan_title=profile.plan_title,
         amount=float(payment.amount),
         currency=payment.currency.strip(),
+        duration_value=duration_value,
+        duration_unit=duration_unit,
+        starts_at=starts_at,
+        ends_at=ends_at,
         provider=payment.provider,
         payment_status=payment.status,
         consultation_status=consultation.status,

@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 
-import type { AdvisorCatalogItem, AdvisorProfileUpdatePayload } from "../../types/advisor";
+import type {
+  AdvisorCatalogItem,
+  AdvisorProfileUpdatePayload,
+  PlanDurationUnit,
+} from "../../types/advisor";
 
 export interface EditAdvisorProfileModalProps {
   isOpen: boolean;
@@ -36,6 +40,12 @@ export function EditAdvisorProfileModal({
   const [bio, setBio] = useState(profile.bio || profile.accreditation_details || "");
   const [planTitle, setPlanTitle] = useState(profile.plan_title || "3-Month Student Starter Plan");
   const [priceInput, setPriceInput] = useState(String(profile.consultation_price || 99));
+  const [durationValueInput, setDurationValueInput] = useState(
+    String(profile.plan_duration_value ?? 30),
+  );
+  const [durationUnit, setDurationUnit] = useState<PlanDurationUnit>(
+    profile.plan_duration_unit ?? "days",
+  );
   const [highlights, setHighlights] = useState<string[]>(padHighlights(profile.plan_highlights));
   const [isListed, setIsListed] = useState<boolean>(profile.is_listed);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -67,6 +77,7 @@ export function EditAdvisorProfileModal({
     const trimmedBio = bio.trim();
     const trimmedTitle = planTitle.trim();
     const parsedPrice = Number.parseFloat(priceInput);
+    const parsedDuration = Number.parseInt(durationValueInput, 10);
     const cleanedHighlights = highlights.map((item) => item.trim()).filter(Boolean);
 
     if (trimmedBio.length < 10) {
@@ -81,6 +92,18 @@ export function EditAdvisorProfileModal({
       setErrorMessage("Plan Pricing must be a positive amount in RON.");
       return;
     }
+    if (!Number.isInteger(parsedDuration) || parsedDuration < 1) {
+      setErrorMessage("Plan Duration must be at least 1 day or month.");
+      return;
+    }
+    if (durationUnit === "months" && parsedDuration > 60) {
+      setErrorMessage("Month-based duration cannot exceed 60 months.");
+      return;
+    }
+    if (durationUnit === "days" && parsedDuration > 1825) {
+      setErrorMessage("Day-based duration cannot exceed 1825 days.");
+      return;
+    }
     if (cleanedHighlights.length === 0) {
       setErrorMessage("Add at least one item under What's included.");
       return;
@@ -93,6 +116,8 @@ export function EditAdvisorProfileModal({
         bio: trimmedBio,
         plan_title: trimmedTitle,
         consultation_price: parsedPrice,
+        plan_duration_value: parsedDuration,
+        plan_duration_unit: durationUnit,
         plan_highlights: cleanedHighlights,
         is_listed: isListed,
       });
@@ -153,7 +178,7 @@ export function EditAdvisorProfileModal({
               />
             </div>
 
-            <div className="advisors-edit-form__row">
+            <div className="advisors-edit-form__row advisors-edit-form__row--triple">
               <div className="advisors-form-field advisors-form-field--grow">
                 <label htmlFor="advisor-plan-title-input">Saving Plan Title</label>
                 <input
@@ -178,6 +203,32 @@ export function EditAdvisorProfileModal({
                     placeholder="99"
                   />
                   <span className="advisors-price-input-suffix">RON</span>
+                </div>
+              </div>
+
+              <div className="advisors-form-field advisors-form-field--duration">
+                <label htmlFor="advisor-plan-duration-input">Plan Duration</label>
+                <div className="advisors-duration-inputs">
+                  <input
+                    id="advisor-plan-duration-input"
+                    type="number"
+                    min="1"
+                    max={durationUnit === "months" ? 60 : 1825}
+                    step="1"
+                    value={durationValueInput}
+                    onChange={(event) => setDurationValueInput(event.target.value)}
+                    placeholder="30"
+                  />
+                  <select
+                    aria-label="Duration unit"
+                    value={durationUnit}
+                    onChange={(event) =>
+                      setDurationUnit(event.target.value === "months" ? "months" : "days")
+                    }
+                  >
+                    <option value="days">Days</option>
+                    <option value="months">Months</option>
+                  </select>
                 </div>
               </div>
             </div>

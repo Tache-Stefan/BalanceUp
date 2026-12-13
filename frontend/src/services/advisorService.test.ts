@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   getMyAdvisorDashboard,
+  getMyPlanEnrollments,
   listAdvisors,
   purchaseSavingPlanMock,
   replyToAdvisorReview,
@@ -32,6 +33,12 @@ describe("advisorService", () => {
       method: "GET",
       auth: true,
     });
+
+    await getMyPlanEnrollments();
+    expect(apiRequest).toHaveBeenCalledWith("/api/v1/advisors/my-plans", {
+      method: "GET",
+      auth: true,
+    });
   });
 
   it("sends auth: true and object bodies (not pre-stringified) for mutations", async () => {
@@ -39,6 +46,8 @@ describe("advisorService", () => {
       bio: "Experienced student budgeting coach.",
       plan_title: "3-Month Student Starter Plan",
       consultation_price: 99,
+      plan_duration_value: 3,
+      plan_duration_unit: "months" as const,
       plan_highlights: ["Custom budget"],
       is_listed: true,
     };
