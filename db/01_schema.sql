@@ -113,6 +113,9 @@ CREATE TABLE moderator_profiles (
     plan_highlights JSONB NOT NULL DEFAULT '[]'::jsonb,
     is_listed BOOLEAN NOT NULL DEFAULT TRUE,
     consultation_price NUMERIC(10,2) CHECK (consultation_price > 0),
+    plan_duration_value SMALLINT NOT NULL DEFAULT 30 CHECK (plan_duration_value > 0),
+    plan_duration_unit VARCHAR(16) NOT NULL DEFAULT 'days'
+        CHECK (plan_duration_unit IN ('days', 'months')),
     consultation_duration_min SMALLINT CHECK (consultation_duration_min > 0),
     availability_notes TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -417,6 +420,16 @@ CREATE TABLE consultation_requests (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     responded_at TIMESTAMPTZ,
     completed_at TIMESTAMPTZ,
+    plan_title_snapshot VARCHAR(160),
+    plan_highlights_snapshot JSONB,
+    plan_price_snapshot NUMERIC(10,2),
+    plan_currency_snapshot VARCHAR(3),
+    plan_duration_value_snapshot SMALLINT
+        CHECK (plan_duration_value_snapshot IS NULL OR plan_duration_value_snapshot > 0),
+    plan_duration_unit_snapshot VARCHAR(16)
+        CHECK (plan_duration_unit_snapshot IS NULL OR plan_duration_unit_snapshot IN ('days', 'months')),
+    starts_at TIMESTAMPTZ,
+    ends_at TIMESTAMPTZ,
     review_rating NUMERIC(2,1),
     review_comment TEXT,
     review_created_at TIMESTAMPTZ,

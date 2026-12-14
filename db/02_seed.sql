@@ -115,21 +115,21 @@ VALUES
     ),
     (
         'andrei.m@balanceup.app',
-        '$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC',
+        '$2b$12$MM0Yt0.RvhqRkkYm4fMPeOP10j5GvOQQg8RxpCa0TJuSD.wORoLdu',
         'Andrei M.',
         'user',
         TRUE
     ),
     (
         'ioana.t@balanceup.app',
-        '$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC',
+        '$2b$12$MM0Yt0.RvhqRkkYm4fMPeOP10j5GvOQQg8RxpCa0TJuSD.wORoLdu',
         'Ioana T.',
         'user',
         TRUE
     ),
     (
         'simona.v@balanceup.app',
-        '$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC',
+        '$2b$12$MM0Yt0.RvhqRkkYm4fMPeOP10j5GvOQQg8RxpCa0TJuSD.wORoLdu',
         'Simona V.',
         'user',
         TRUE

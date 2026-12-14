@@ -98,46 +98,50 @@ DEFAULT_BADGES: tuple[tuple[str, str, str, BadgeCriteria, int], ...] = (
     ),
 )
 
+ADMIN_PASSWORD_HASH = "$2b$12$8pG4aSWNTOXUgRlrB5Fgi.cxRyx7NJzfo1M9bCywMPKFlZaannerC"
+MODERATOR_PASSWORD_HASH = "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC"
+STUDENT_PASSWORD_HASH = "$2b$12$MM0Yt0.RvhqRkkYm4fMPeOP10j5GvOQQg8RxpCa0TJuSD.wORoLdu"
+
 DEFAULT_USERS: tuple[tuple[str, str, str, UserRole], ...] = (
     (
         "admin@balanceup.app",
-        "$2b$12$8pG4aSWNTOXUgRlrB5Fgi.cxRyx7NJzfo1M9bCywMPKFlZaannerC",
+        ADMIN_PASSWORD_HASH,
         "BalanceUp Admin",
         UserRole.ADMIN,
     ),
     (
         "mihai.radulescu@balanceup.app",
-        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        MODERATOR_PASSWORD_HASH,
         "Mihai Radulescu",
         UserRole.MODERATOR,
     ),
     (
         "elena.dumitru@balanceup.app",
-        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        MODERATOR_PASSWORD_HASH,
         "Elena Dumitru",
         UserRole.MODERATOR,
     ),
     (
         "radu.ionescu@balanceup.app",
-        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        MODERATOR_PASSWORD_HASH,
         "Radu Ionescu",
         UserRole.MODERATOR,
     ),
     (
         "andrei.m@balanceup.app",
-        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        STUDENT_PASSWORD_HASH,
         "Andrei M.",
         UserRole.USER,
     ),
     (
         "ioana.t@balanceup.app",
-        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        STUDENT_PASSWORD_HASH,
         "Ioana T.",
         UserRole.USER,
     ),
     (
         "simona.v@balanceup.app",
-        "$2b$12$IMmMSG3df5J6M5bxumUvZe/cna3vlJZMa6dDH8V7jYYG6AWlrgvAC",
+        STUDENT_PASSWORD_HASH,
         "Simona V.",
         UserRole.USER,
     ),
@@ -614,9 +618,9 @@ def seed_default_challenges(db: Session) -> int:
         },
         {
             "title": "Budget Guardian",
-            "description": "Stay under 100% on all set category budgets this month.",
+            "description": "Stay under 3,000 RON total spending across all categories this month.",
             "category_name": None,
-            "max_amount": Decimal("1500.00"),
+            "max_amount": Decimal("3000.00"),
             "duration_days": 30,
             "available_from": today - timedelta(days=35),
             "available_until": today - timedelta(days=4),
@@ -713,20 +717,17 @@ def seed_default_challenges(db: Session) -> int:
 
 
 def main() -> None:
-    """Seed default categories, badges, users, starter articles, advisors, and challenges."""
+    """Seed default entities and presentation scenario accounts idempotently."""
+    from app.core.seed_scenarios import seed_scenario_data
+
     with SessionLocal() as db:
-        inserted_categories = seed_default_categories(db)
-        inserted_badges = seed_default_badges(db)
-        inserted_users = seed_default_users(db)
-        inserted_articles = seed_default_articles(db)
-        inserted_advisors = seed_default_advisors(db)
-        inserted_challenges = seed_default_challenges(db)
+        summary = seed_scenario_data(db, reset=False)
         db.commit()
     print(
-        f"Seeded {inserted_categories} default global categories, "
-        f"{inserted_badges} default badges, {inserted_users} default users, "
-        f"{inserted_articles} default articles, {inserted_advisors} advisor profiles, "
-        f"and {inserted_challenges} starter challenges."
+        f"Seeded {summary['categories']} default global categories, "
+        f"{summary['badges']} default badges, {summary['users']} default users, "
+        f"{summary['articles']} default articles, {summary['advisors']} advisor profiles, "
+        f"and {summary['challenges']} starter challenges (plus S1-S6 scenario data)."
     )
 
 
