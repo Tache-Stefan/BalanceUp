@@ -12,6 +12,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    LargeBinary,
     Numeric,
     SmallInteger,
     String,
@@ -176,3 +177,36 @@ class ModeratorProfile(Base):
         back_populates="moderator",
         foreign_keys="ConsultationRequest.moderator_id",
     )
+    attachments: Mapped[list["AdvisorApplicationAttachment"]] = relationship(
+        back_populates="moderator_profile",
+        cascade="all, delete-orphan",
+        order_by="AdvisorApplicationAttachment.id.asc()",
+    )
+
+
+class AdvisorApplicationAttachment(Base):
+    """Supporting file attachment submitted with an advisor accreditation application."""
+
+    __tablename__ = "advisor_application_attachments"
+    __table_args__ = (
+        CheckConstraint("size_bytes > 0", name="size_bytes_positive"),
+        Index("ix_advisor_attachments_user", "user_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("moderator_profiles.user_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(120), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    file_data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("now()"),
+    )
+
+    moderator_profile: Mapped["ModeratorProfile"] = relationship(back_populates="attachments")

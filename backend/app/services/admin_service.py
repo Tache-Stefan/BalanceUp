@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models.enums import BadgeCriteria, CategoryType, UserRole, VerificationStatus
 from app.models.finance import Category, MonthlyBudget, Transaction
 from app.models.gamification import Badge, PointsLedger, UserChallenge
-from app.models.user import ModeratorProfile, User
+from app.models.user import AdvisorApplicationAttachment, ModeratorProfile, User
 from app.schemas.admin import (
     AdminBadgeRuleItem,
     AdminCategoryCreateRequest,
@@ -182,7 +182,9 @@ def list_users(
     page_size: int = 6,
 ) -> AdminUserListResponse:
     """List platform users with filtering, search, and pagination (F22)."""
-    base_stmt = select(User).options(joinedload(User.moderator_profile))
+    base_stmt = select(User).options(
+        joinedload(User.moderator_profile).joinedload(ModeratorProfile.attachments)
+    )
     count_stmt = select(func.count(User.id))
 
     if verification_status is not None:
@@ -242,7 +244,9 @@ def update_user_account(
 ) -> AdminUserItemResponse:
     """Update a user's role or active/suspended status (F22)."""
     target = db.scalar(
-        select(User).options(joinedload(User.moderator_profile)).where(User.id == user_id)
+        select(User)
+        .options(joinedload(User.moderator_profile).joinedload(ModeratorProfile.attachments))
+        .where(User.id == user_id)
     )
     if target is None:
         raise AdminResourceNotFoundError("User account not found.")
@@ -271,7 +275,9 @@ def review_moderator_verification(
 ) -> AdminUserItemResponse:
     """Approve or reject a specialist's moderator accreditation profile (F22)."""
     target = db.scalar(
-        select(User).options(joinedload(User.moderator_profile)).where(User.id == user_id)
+        select(User)
+        .options(joinedload(User.moderator_profile).joinedload(ModeratorProfile.attachments))
+        .where(User.id == user_id)
     )
     if target is None or target.moderator_profile is None:
         raise AdminResourceNotFoundError("Moderator accreditation request not found.")
@@ -292,6 +298,23 @@ def review_moderator_verification(
     db.commit()
     db.refresh(target)
     return _to_admin_user_item(target)
+
+
+def get_advisor_application_attachment(
+    db: Session,
+    user_id: int,
+    attachment_id: int,
+) -> AdvisorApplicationAttachment:
+    """Retrieve a submitted advisor application attachment for admin inspection."""
+    attachment = db.scalar(
+        select(AdvisorApplicationAttachment).where(
+            AdvisorApplicationAttachment.id == attachment_id,
+            AdvisorApplicationAttachment.user_id == user_id,
+        )
+    )
+    if attachment is None:
+        raise AdminResourceNotFoundError("Advisor application attachment not found.")
+    return attachment
 
 
 def list_global_categories(

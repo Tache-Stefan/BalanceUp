@@ -18,12 +18,21 @@ export interface AdminPlatformStats {
   gamification_participation_pct: number;
 }
 
+export interface AdminAdvisorAttachmentSummary {
+  id: number;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  uploaded_at: string;
+}
+
 export interface AdminModeratorProfileSummary {
   verification_status: VerificationStatus;
   accreditation_details: string;
   specialization: string | null;
   experience_years: number | null;
   verified_at: string | null;
+  attachments?: AdminAdvisorAttachmentSummary[];
 }
 
 export interface AdminUserItem {

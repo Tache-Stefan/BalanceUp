@@ -1,6 +1,7 @@
 import calendar
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from pathlib import Path
 from uuid import uuid4
 
 from sqlalchemy import or_, select
@@ -8,8 +9,10 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.consultation import ConsultationRequest, Payment
 from app.models.enums import ConsultationStatus, PaymentStatus, UserRole, VerificationStatus
-from app.models.user import ModeratorProfile, User
+from app.models.user import AdvisorApplicationAttachment, ModeratorProfile, User
 from app.schemas.advisor import (
+    AdvisorApplicationAttachmentResponse,
+    AdvisorApplicationResponse,
     AdvisorCatalogItem,
     AdvisorMarketplaceResponse,
     AdvisorProfileUpdateRequest,
@@ -43,6 +46,141 @@ DEFAULT_PLAN_HIGHLIGHTS: list[str] = [
     "Weekly check-in checklist to keep impulse spending under control",
     "Complete action plan with habit trackers and milestone goals",
 ]
+
+MAX_APPLICATION_ATTACHMENTS = 5
+MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024
+ALLOWED_ATTACHMENT_EXTENSIONS: frozenset[str] = frozenset(
+    {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".doc", ".docx", ".txt"}
+)
+
+
+def _to_application_response(profile: ModeratorProfile) -> AdvisorApplicationResponse:
+    return AdvisorApplicationResponse(
+        verification_status=profile.verification_status,
+        specialization=profile.specialization,
+        experience_years=profile.experience_years,
+        accreditation_details=profile.accreditation_details,
+        verified_at=profile.verified_at,
+        created_at=profile.created_at,
+        attachments=[
+            AdvisorApplicationAttachmentResponse.model_validate(att) for att in profile.attachments
+        ],
+    )
+
+
+def get_my_advisor_application(
+    db: Session,
+    current_user: User,
+) -> AdvisorApplicationResponse | None:
+    """Return the authenticated user's advisor application and attachments, if any."""
+    profile = db.scalar(
+        select(ModeratorProfile)
+        .options(joinedload(ModeratorProfile.attachments))
+        .where(ModeratorProfile.user_id == current_user.id)
+    )
+    if profile is None:
+        return None
+    return _to_application_response(profile)
+
+
+def submit_advisor_application(
+    db: Session,
+    current_user: User,
+    *,
+    accreditation_details: str,
+    specialization: str | None = None,
+    experience_years: int | None = None,
+    files: list[tuple[str, str, bytes]] | None = None,
+) -> AdvisorApplicationResponse:
+    """Submit (or resubmit after rejection) a user's advisor application with attachments."""
+    if current_user.role != UserRole.USER:
+        raise AdvisorForbiddenError("Only standard users can apply to become an advisor.")
+
+    cleaned_details = accreditation_details.strip()
+    if len(cleaned_details) < 10:
+        raise ValueError("Accreditation details must be at least 10 characters.")
+    if len(cleaned_details) > 4000:
+        raise ValueError("Accreditation details cannot exceed 4,000 characters.")
+
+    cleaned_spec = specialization.strip() if specialization and specialization.strip() else None
+    if cleaned_spec is not None and len(cleaned_spec) > 150:
+        raise ValueError("Specialization cannot exceed 150 characters.")
+
+    if experience_years is not None and (experience_years < 0 or experience_years > 60):
+        raise ValueError("Experience years must be between 0 and 60.")
+
+    uploaded_files = files or []
+    if len(uploaded_files) > MAX_APPLICATION_ATTACHMENTS:
+        raise ValueError(f"You can attach up to {MAX_APPLICATION_ATTACHMENTS} files per request.")
+
+    validated_attachments: list[AdvisorApplicationAttachment] = []
+    for raw_name, raw_content_type, data in uploaded_files:
+        safe_name = Path(raw_name or "").name.strip()
+        if not safe_name:
+            raise ValueError("Every attachment must have a valid filename.")
+        ext = Path(safe_name).suffix.lower()
+        if ext not in ALLOWED_ATTACHMENT_EXTENSIONS:
+            raise ValueError(
+                f"Unsupported file type '{ext or safe_name}'. Allowed formats: "
+                "PDF, PNG, JPG, WEBP, DOC, DOCX, TXT."
+            )
+        if len(data) == 0:
+            raise ValueError(f"Attachment '{safe_name}' is empty.")
+        if len(data) > MAX_ATTACHMENT_BYTES:
+            raise ValueError(f"Attachment '{safe_name}' exceeds the 5 MB file size limit.")
+        validated_attachments.append(
+            AdvisorApplicationAttachment(
+                user_id=current_user.id,
+                filename=safe_name[:255],
+                content_type=(raw_content_type or "application/octet-stream")[:120],
+                size_bytes=len(data),
+                file_data=data,
+            )
+        )
+
+    profile = db.scalar(
+        select(ModeratorProfile)
+        .options(joinedload(ModeratorProfile.attachments))
+        .where(ModeratorProfile.user_id == current_user.id)
+    )
+    if profile is not None:
+        if profile.verification_status == VerificationStatus.PENDING:
+            raise AdvisorConflictError(
+                "You already have a pending advisor application awaiting admin review."
+            )
+        if profile.verification_status == VerificationStatus.APPROVED:
+            raise AdvisorConflictError("Your advisor application has already been approved.")
+        profile.accreditation_details = cleaned_details
+        profile.specialization = cleaned_spec
+        profile.experience_years = experience_years
+        profile.verification_status = VerificationStatus.PENDING
+        profile.verified_by = None
+        profile.verified_at = None
+        profile.is_listed = False
+        profile.attachments.clear()
+        db.flush()
+        for attachment in validated_attachments:
+            profile.attachments.append(attachment)
+    else:
+        profile = ModeratorProfile(
+            user_id=current_user.id,
+            accreditation_details=cleaned_details,
+            specialization=cleaned_spec,
+            experience_years=experience_years,
+            verification_status=VerificationStatus.PENDING,
+            is_listed=False,
+            attachments=validated_attachments,
+        )
+        db.add(profile)
+
+    db.commit()
+    reloaded = db.scalar(
+        select(ModeratorProfile)
+        .options(joinedload(ModeratorProfile.attachments))
+        .where(ModeratorProfile.user_id == current_user.id)
+    )
+    assert reloaded is not None
+    return _to_application_response(reloaded)
 
 
 def _normalize_duration_unit(unit: str | None) -> PlanDurationUnit:

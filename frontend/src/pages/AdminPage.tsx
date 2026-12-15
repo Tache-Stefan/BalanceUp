@@ -6,6 +6,7 @@ import { useAuth } from "../hooks/useAuth";
 import {
   createAdminCategory,
   deleteAdminCategory,
+  downloadAdminAdvisorAttachment,
   downloadAuditLogCsv,
   getAdminGamificationRules,
   getAdminStats,
@@ -41,6 +42,16 @@ function formatShortDate(isoString: string): string {
 
 function formatNumber(value: number): string {
   return value.toLocaleString("en-US");
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function isProtectedOtherCategory(name: string): boolean {
@@ -997,6 +1008,45 @@ export function AdminPage() {
                 <strong>Accreditation Details</strong>
                 <p>{inspectingUser.moderator_profile.accreditation_details}</p>
               </div>
+              {inspectingUser.moderator_profile.attachments &&
+                inspectingUser.moderator_profile.attachments.length > 0 && (
+                  <div className="admin-attachments-box">
+                    <strong>
+                      Submitted Attachments ({inspectingUser.moderator_profile.attachments.length})
+                    </strong>
+                    <ul className="admin-attachments-list">
+                      {inspectingUser.moderator_profile.attachments.map((att) => (
+                        <li key={att.id} className="admin-attachment-item">
+                          <span className="admin-attachment-item__meta">
+                            <span>{att.filename}</span>
+                            <span className="admin-attachment-item__size">
+                              {formatFileSize(att.size_bytes)}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            className="admin-btn admin-btn--outline admin-btn--xs"
+                            onClick={() =>
+                              void downloadAdminAdvisorAttachment(
+                                inspectingUser.id,
+                                att.id,
+                                att.filename,
+                              ).catch((error: unknown) => {
+                                setActionBanner(
+                                  error instanceof Error
+                                    ? error.message
+                                    : "Could not download attachment.",
+                                );
+                              })
+                            }
+                          >
+                            Download
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
             </div>
 
             <div className="admin-modal__footer">

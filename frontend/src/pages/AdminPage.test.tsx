@@ -56,6 +56,15 @@ const MOCK_USERS: AdminUserListResponse = {
         specialization: "Student Budgeting",
         experience_years: 5,
         verified_at: null,
+        attachments: [
+          {
+            id: 77,
+            filename: "cfa-license.pdf",
+            content_type: "application/pdf",
+            size_bytes: 2048,
+            uploaded_at: "2026-10-14T00:00:00Z",
+          },
+        ],
       },
     },
   ],
@@ -157,6 +166,7 @@ describe("AdminPage", () => {
       is_active: false,
     });
     vi.mocked(adminService.deleteAdminCategory).mockResolvedValue(undefined);
+    vi.mocked(adminService.downloadAdminAdvisorAttachment).mockResolvedValue(undefined);
   });
 
   it("shows explicit access denied feedback for non-admin users", () => {
@@ -221,6 +231,21 @@ describe("AdminPage", () => {
         silver_points: 300,
         gold_points: 600,
       });
+    });
+
+    // Open accreditation review modal and download attachment
+    const manageButtons = screen.getAllByRole("button", { name: /Manage/i });
+    fireEvent.click(manageButtons[1]);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Review Accreditation/i }));
+
+    expect(screen.getByText("cfa-license.pdf")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Download" }));
+    await waitFor(() => {
+      expect(adminService.downloadAdminAdvisorAttachment).toHaveBeenCalledWith(
+        3,
+        77,
+        "cfa-license.pdf",
+      );
     });
   });
 });

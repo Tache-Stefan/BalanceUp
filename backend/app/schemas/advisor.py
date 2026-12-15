@@ -2,11 +2,35 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.models.enums import ConsultationStatus, PaymentStatus, VerificationStatus
 
 PlanDurationUnit = Literal["days", "months"]
+
+
+class AdvisorApplicationAttachmentResponse(BaseModel):
+    """Metadata for a file attached to an advisor accreditation application."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    filename: str
+    content_type: str
+    size_bytes: int
+    uploaded_at: datetime
+
+
+class AdvisorApplicationResponse(BaseModel):
+    """Authenticated user's submitted advisor application and verification state."""
+
+    verification_status: VerificationStatus
+    specialization: str | None = None
+    experience_years: int | None = None
+    accreditation_details: str
+    verified_at: datetime | None = None
+    created_at: datetime
+    attachments: list[AdvisorApplicationAttachmentResponse] = Field(default_factory=list)
 
 
 class AdvisorReviewItem(BaseModel):

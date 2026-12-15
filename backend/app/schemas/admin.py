@@ -23,6 +23,18 @@ class AdminPlatformStatsResponse(BaseModel):
     gamification_participation_pct: int
 
 
+class AdminAdvisorAttachmentSummary(BaseModel):
+    """Metadata for a supporting attachment uploaded with an advisor application."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    filename: str
+    content_type: str
+    size_bytes: int
+    uploaded_at: datetime
+
+
 class AdminModeratorProfileSummary(BaseModel):
     """Verification metadata for a user's moderator profile."""
 
@@ -33,6 +45,7 @@ class AdminModeratorProfileSummary(BaseModel):
     specialization: str | None
     experience_years: int | None
     verified_at: datetime | None
+    attachments: list[AdminAdvisorAttachmentSummary] = Field(default_factory=list)
 
 
 class AdminUserItemResponse(BaseModel):

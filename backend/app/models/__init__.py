@@ -15,9 +15,10 @@ from app.models.enums import (
 )
 from app.models.finance import Category, MonthlyBudget, SavingsGoal, Transaction
 from app.models.gamification import Badge, Challenge, PointsLedger, UserBadge, UserChallenge
-from app.models.user import ModeratorProfile, User
+from app.models.user import AdvisorApplicationAttachment, ModeratorProfile, User
 
 __all__ = [
+    "AdvisorApplicationAttachment",
     "Article",
     "ArticleStatus",
     "Badge",

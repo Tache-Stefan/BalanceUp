@@ -1,4 +1,6 @@
 import type {
+  AdvisorApplication,
+  AdvisorApplicationSubmitPayload,
   AdvisorMarketplaceResponse,
   AdvisorProfileUpdatePayload,
   AdvisorReviewItem,
@@ -18,6 +20,34 @@ export async function listAdvisors(search?: string): Promise<AdvisorMarketplaceR
   return apiRequest<AdvisorMarketplaceResponse>(`/api/v1/advisors${query ? `?${query}` : ""}`, {
     method: "GET",
     auth: true,
+  });
+}
+
+export async function getMyAdvisorApplication(): Promise<AdvisorApplication | null> {
+  return apiRequest<AdvisorApplication | null>("/api/v1/advisors/application", {
+    method: "GET",
+    auth: true,
+  });
+}
+
+export async function submitAdvisorApplication(
+  payload: AdvisorApplicationSubmitPayload,
+): Promise<AdvisorApplication> {
+  const formData = new FormData();
+  formData.append("accreditation_details", payload.accreditation_details);
+  if (payload.specialization && payload.specialization.trim()) {
+    formData.append("specialization", payload.specialization.trim());
+  }
+  if (payload.experience_years !== undefined && payload.experience_years !== null) {
+    formData.append("experience_years", String(payload.experience_years));
+  }
+  for (const file of payload.attachments ?? []) {
+    formData.append("attachments", file);
+  }
+  return apiRequest<AdvisorApplication>("/api/v1/advisors/application", {
+    method: "POST",
+    auth: true,
+    body: formData,
   });
 }
 

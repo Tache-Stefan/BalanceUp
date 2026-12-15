@@ -1,19 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { AdvisorProfileModal } from "../components/advisors/AdvisorProfileModal";
+import { BecomeAdvisorModal } from "../components/advisors/BecomeAdvisorModal";
 import { EditAdvisorProfileModal } from "../components/advisors/EditAdvisorProfileModal";
 import { MyPlansSection } from "../components/advisors/MyPlansSection";
 import { AppLayout } from "../components/layout/AppLayout";
 import { useAuth } from "../hooks/useAuth";
 import {
+  getMyAdvisorApplication,
   getMyAdvisorDashboard,
   listAdvisors,
   purchaseSavingPlanMock,
   replyToAdvisorReview,
+  submitAdvisorApplication,
   submitAdvisorReview,
   updateMyAdvisorProfile,
 } from "../services/advisorService";
 import type {
+  AdvisorApplication,
+  AdvisorApplicationSubmitPayload,
   AdvisorCatalogItem,
   AdvisorProfileUpdatePayload,
   AdvisorReviewItem,
@@ -134,6 +139,7 @@ function ArrowRightIcon() {
 export function AdvisorsPage() {
   const { user } = useAuth();
   const isModeratorWorkspace = user?.role === "moderator";
+  const isStandardUser = user?.role === "user";
 
   // Student marketplace state
   const [activeTab, setActiveTab] = useState<StudentTab>("explore");
@@ -145,6 +151,8 @@ export function AdvisorsPage() {
   const [selectedSpecialization, setSelectedSpecialization] = useState<string>("all");
   const [sortBy, setSortBy] = useState<AdvisorSortOption>("recommended");
   const [selectedAdvisorId, setSelectedAdvisorId] = useState<number | null>(null);
+  const [myApplication, setMyApplication] = useState<AdvisorApplication | null>(null);
+  const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
 
   // Moderator workspace state
   const [myProfile, setMyProfile] = useState<AdvisorCatalogItem | null>(null);
@@ -159,21 +167,28 @@ export function AdvisorsPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  const loadMarketplace = useCallback(async (search: string) => {
-    setIsLoading(true);
-    setErrorMessage(null);
-    try {
-      const response = await listAdvisors(search);
-      setAdvisors(response.advisors);
-      setRecentReviews(response.recent_reviews);
-      setActiveEnrollment(response.active_enrollment ?? null);
-      setEnrollmentHistory(response.enrollment_history ?? []);
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Failed to load financial advisors.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const loadMarketplace = useCallback(
+    async (search: string) => {
+      setIsLoading(true);
+      setErrorMessage(null);
+      try {
+        const [response, application] = await Promise.all([
+          listAdvisors(search),
+          isStandardUser ? getMyAdvisorApplication().catch(() => null) : Promise.resolve(null),
+        ]);
+        setAdvisors(response.advisors);
+        setRecentReviews(response.recent_reviews);
+        setActiveEnrollment(response.active_enrollment ?? null);
+        setEnrollmentHistory(response.enrollment_history ?? []);
+        setMyApplication(application);
+      } catch (err) {
+        setErrorMessage(err instanceof Error ? err.message : "Failed to load financial advisors.");
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [isStandardUser],
+  );
 
   const loadModeratorDashboard = useCallback(async () => {
     setIsLoading(true);
@@ -506,10 +521,36 @@ export function AdvisorsPage() {
     ? getEnrollmentTiming(activeEnrollment.starts_at, activeEnrollment.ends_at)
     : null;
 
+  const handleSubmitAdvisorApplication = async (payload: AdvisorApplicationSubmitPayload) => {
+    const saved = await submitAdvisorApplication(payload);
+    setMyApplication(saved);
+    setIsApplyModalOpen(false);
+  };
+
+  const studentHeaderActions =
+    user?.role === "user" ? (
+      <button
+        type="button"
+        className={`advisors-btn ${
+          myApplication?.verification_status === "pending"
+            ? "advisors-btn--outline"
+            : "advisors-btn--primary"
+        }`}
+        onClick={() => setIsApplyModalOpen(true)}
+      >
+        {myApplication?.verification_status === "pending"
+          ? "Advisor Application Pending"
+          : myApplication?.verification_status === "rejected"
+            ? "Reapply as Advisor"
+            : "Become an Advisor"}
+      </button>
+    ) : undefined;
+
   return (
     <AppLayout
       title="Financial Advisors & Saving Plans"
       subtitle="Get expert guidance, personalized saving blueprints, and track your active plan."
+      headerActions={studentHeaderActions}
     >
       <div className="advisors-page">
         <div className="advisors-tabs" role="tablist" aria-label="Financial advisors views">
@@ -767,6 +808,16 @@ export function AdvisorsPage() {
           onSubmitReview={handleSubmitReview}
           onGoToMyPlan={() => setActiveTab("my-plans")}
         />
+
+        {user?.role === "user" && isApplyModalOpen && (
+          <BecomeAdvisorModal
+            key={myApplication?.verification_status ?? "new"}
+            isOpen={isApplyModalOpen}
+            existingApplication={myApplication}
+            onClose={() => setIsApplyModalOpen(false)}
+            onSubmit={handleSubmitAdvisorApplication}
+          />
+        )}
       </div>
     </AppLayout>
   );

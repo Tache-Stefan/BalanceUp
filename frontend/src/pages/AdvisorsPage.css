@@ -1762,3 +1762,183 @@
   flex-wrap: wrap;
   gap: 0.55rem;
 }
+
+/* Become an Advisor Application Modal */
+.advisor-apply-modal {
+  background-color: #ffffff;
+  border-radius: 1.2rem;
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 24px 54px rgba(15, 36, 25, 0.24);
+  display: flex;
+  flex-direction: column;
+}
+
+.advisor-apply-modal__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.35rem 1.5rem 1rem;
+  border-bottom: 1px solid #eaefec;
+}
+
+.advisor-apply-modal__title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #153424;
+}
+
+.advisor-apply-modal__subtitle {
+  margin: 0.25rem 0 0;
+  font-size: 0.85rem;
+  color: #5d7066;
+}
+
+.advisor-apply-modal__body,
+.advisor-apply-form {
+  padding: 1.25rem 1.5rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.advisor-apply-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 0.85rem;
+}
+
+.advisor-apply-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.advisor-apply-field label {
+  font-size: 0.825rem;
+  font-weight: 600;
+  color: #1f362a;
+}
+
+.advisor-apply-field input,
+.advisor-apply-field textarea {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  border-radius: 0.65rem;
+  border: 1px solid #d5e0da;
+  font-family: inherit;
+  font-size: 0.88rem;
+  color: #183024;
+  background-color: #ffffff;
+}
+
+.advisor-apply-field input:focus,
+.advisor-apply-field textarea:focus {
+  outline: none;
+  border-color: #1b4d33;
+  box-shadow: 0 0 0 3px rgba(27, 77, 51, 0.1);
+}
+
+.advisor-apply-hint {
+  font-size: 0.76rem;
+  color: #63756c;
+}
+
+.advisor-apply-status {
+  padding: 0.75rem 0.95rem;
+  border-radius: 0.75rem;
+  font-size: 0.86rem;
+}
+
+.advisor-apply-status--pending {
+  background-color: #fef9e7;
+  border: 1px solid #f2dca0;
+  color: #6b5211;
+}
+
+.advisor-apply-status--rejected {
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.advisor-apply-summary-row {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #1c3125;
+}
+
+.advisor-apply-summary-box {
+  background-color: #f6faf7;
+  border: 1px solid #dce6e0;
+  border-radius: 0.75rem;
+  padding: 0.85rem 1rem;
+  font-size: 0.88rem;
+  color: #21372b;
+}
+
+.advisor-apply-summary-box p {
+  margin: 0.35rem 0 0;
+  white-space: pre-wrap;
+}
+
+.advisor-apply-files ul,
+.advisor-apply-selected-files {
+  list-style: none;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.advisor-apply-files li,
+.advisor-apply-selected-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.6rem;
+  background-color: #f4f7f5;
+  border: 1px solid #e1e9e4;
+  font-size: 0.83rem;
+  color: #1c3125;
+}
+
+.advisor-apply-file-size {
+  font-style: normal;
+  color: #61746a;
+  font-size: 0.76rem;
+}
+
+.advisor-apply-remove-file {
+  background: none;
+  border: none;
+  color: #a63d3d;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.advisor-apply-remove-file:hover {
+  text-decoration: underline;
+}
+
+.advisor-apply-modal__footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding-top: 0.35rem;
+}
+
+@media (max-width: 600px) {
+  .advisor-apply-row {
+    grid-template-columns: 1fr;
+  }
+}
