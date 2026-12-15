@@ -80,6 +80,13 @@ const MOCK_CATEGORIES: AdminCategoryItem[] = [
     is_active: true,
     created_at: "2026-10-01T00:00:00Z",
   },
+  {
+    id: 3,
+    name: "Other Expense",
+    type: "expense",
+    is_active: true,
+    created_at: "2026-10-01T00:00:00Z",
+  },
 ];
 
 const MOCK_RULES: AdminGamificationRules = {
@@ -149,6 +156,7 @@ describe("AdminPage", () => {
       ...MOCK_USERS.items[0],
       is_active: false,
     });
+    vi.mocked(adminService.deleteAdminCategory).mockResolvedValue(undefined);
   });
 
   it("shows explicit access denied feedback for non-admin users", () => {
@@ -175,6 +183,16 @@ describe("AdminPage", () => {
     expect(screen.getByText(/642 Active Streaks/i)).toBeInTheDocument();
     expect(screen.getByText("Maria Popescu")).toBeInTheDocument();
     expect(screen.getByText("Food & Dining")).toBeInTheDocument();
+    expect(screen.getByText("Other Expense")).toBeInTheDocument();
+    expect(screen.getByText("Default")).toBeInTheDocument();
+
+    // Delete a non-protected global category
+    const deleteButtons = screen.getAllByRole("button", { name: "Delete" });
+    expect(deleteButtons).toHaveLength(2);
+    fireEvent.click(deleteButtons[0]);
+    await waitFor(() => {
+      expect(adminService.deleteAdminCategory).toHaveBeenCalledWith(1);
+    });
 
     // Add a new global category
     fireEvent.change(screen.getByLabelText(/New category name/i), {

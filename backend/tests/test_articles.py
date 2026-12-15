@@ -44,14 +44,13 @@ def test_moderator_article_lifecycle_and_user_visibility(
         role=UserRole.USER,
     )
 
-    # Moderator creates a draft article
+    # Moderator creates a draft article (reading time is calculated automatically)
     create_resp = client.post(
         "/api/v1/articles",
         headers=mod_headers,
         json={
             "title": "5 Practical Ways to Cut Down on Food Delivery",
             "topic": "Student Life",
-            "reading_time_minutes": 4,
             "content": (
                 "## Cook Once, Eat Twice\n\n"
                 "Batch cooking two staples on Sunday cuts impulse delivery orders in half.\n\n"
@@ -66,6 +65,7 @@ def test_moderator_article_lifecycle_and_user_visibility(
     assert draft["status"] == "draft"
     assert draft["published_at"] is None
     assert draft["author_name"] == "Advisor Elena"
+    assert draft["reading_time_minutes"] == 1
     assert "Batch cooking" in draft["excerpt"]
 
     # Regular user cannot see the draft in list or detail
@@ -83,13 +83,14 @@ def test_moderator_article_lifecycle_and_user_visibility(
     assert mod_list.json()["draft_count"] >= 1
     assert any(item["id"] == article_id for item in mod_list.json()["items"])
 
-    # Moderator edits and publishes
+    # Moderator edits title and expands content; reading time recalculates automatically
+    long_content = " ".join(["save"] * 450)
     update_resp = client.patch(
         f"/api/v1/articles/{article_id}",
         headers=mod_headers,
         json={
             "title": "5 Smart Ways to Cut Down on Food Delivery",
-            "reading_time_minutes": 5,
+            "content": long_content,
         },
     )
     assert update_resp.status_code == 200
@@ -159,7 +160,6 @@ def test_article_rbac_and_ownership_restrictions(
     payload = {
         "title": "Emergency Fund Basics for Students",
         "topic": "Saving",
-        "reading_time_minutes": 3,
         "content": "Start with 100 RON per month and keep it in a separate savings bucket.",
         "status": "draft",
     }
@@ -204,3 +204,44 @@ def test_article_rbac_and_ownership_restrictions(
         == 200
     )
     assert client.delete(f"/api/v1/articles/{article_id}", headers=admin_headers).status_code == 204
+
+
+def test_article_reading_time_is_computed_from_words_and_characters(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    _, mod_headers = _create_user(
+        db_session,
+        email="mod.readtime@example.com",
+        display_name="Advisor Reading",
+        role=UserRole.MODERATOR,
+    )
+
+    # Even if a client sends reading_time_minutes manually, it is ignored in favor of content length
+    short_resp = client.post(
+        "/api/v1/articles",
+        headers=mod_headers,
+        json={
+            "title": "Quick Tip",
+            "topic": "Basics",
+            "reading_time_minutes": 42,
+            "content": "Track every expense daily for a week to spot hidden leaks.",
+            "status": "draft",
+        },
+    )
+    assert short_resp.status_code == 201
+    assert short_resp.json()["reading_time_minutes"] == 1
+
+    # Character-heavy content (2500 non-whitespace chars across few words) -> ceil(2500 / 500) = 5
+    char_heavy_resp = client.post(
+        "/api/v1/articles",
+        headers=mod_headers,
+        json={
+            "title": "Character Heavy Guide",
+            "topic": "Budgeting",
+            "content": " ".join(["a" * 250] * 10),
+            "status": "draft",
+        },
+    )
+    assert char_heavy_resp.status_code == 201
+    assert char_heavy_resp.json()["reading_time_minutes"] == 5

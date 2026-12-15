@@ -3,11 +3,11 @@ from datetime import UTC, date, datetime
 import io
 import math
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.enums import BadgeCriteria, CategoryType, UserRole, VerificationStatus
-from app.models.finance import Category, Transaction
+from app.models.finance import Category, MonthlyBudget, Transaction
 from app.models.gamification import Badge, PointsLedger, UserChallenge
 from app.models.user import ModeratorProfile, User
 from app.schemas.admin import (
@@ -340,6 +340,68 @@ def create_global_category(
     return AdminCategoryResponse.model_validate(category)
 
 
+FALLBACK_OTHER_CATEGORY_NAMES: dict[CategoryType, str] = {
+    CategoryType.EXPENSE: "Other Expense",
+    CategoryType.INCOME: "Other Income",
+}
+_PROTECTED_OTHER_CATEGORY_LOWER_NAMES: frozenset[str] = frozenset(
+    {"other", "other expense", "other income"}
+)
+
+
+def is_protected_other_category(category: Category) -> bool:
+    """Return True if the category is a protected global 'Other' fallback category."""
+    return (
+        category.user_id is None
+        and category.name.strip().lower() in _PROTECTED_OTHER_CATEGORY_LOWER_NAMES
+    )
+
+
+def _get_or_create_other_category(db: Session, category_type: CategoryType) -> Category:
+    """Locate (or create) the active global fallback 'Other' category for the given type."""
+    fallback_name = FALLBACK_OTHER_CATEGORY_NAMES[category_type]
+    other = db.scalar(
+        select(Category).where(
+            Category.user_id.is_(None),
+            Category.type == category_type,
+            func.lower(Category.name) == fallback_name.lower(),
+        )
+    )
+    if other is None:
+        other = db.scalar(
+            select(Category).where(
+                Category.user_id.is_(None),
+                Category.type == category_type,
+                func.lower(Category.name) == "other",
+            )
+        )
+    if other is None:
+        other = Category(
+            user_id=None,
+            name=fallback_name,
+            type=category_type,
+            is_active=True,
+        )
+        db.add(other)
+        db.flush()
+    elif not other.is_active:
+        other.is_active = True
+        db.flush()
+    return other
+
+
+def _reassign_transactions_to_other(db: Session, category: Category) -> Category:
+    """Reassign all user transactions using ``category`` to the matching 'Other' category."""
+    other_category = _get_or_create_other_category(db, category.type)
+    if other_category.id != category.id:
+        db.execute(
+            update(Transaction)
+            .where(Transaction.category_id == category.id)
+            .values(category_id=other_category.id, updated_at=datetime.now(UTC))
+        )
+    return other_category
+
+
 def update_global_category(
     db: Session,
     category_id: int,
@@ -351,6 +413,16 @@ def update_global_category(
     )
     if category is None:
         raise AdminResourceNotFoundError("Global category not found.")
+
+    if is_protected_other_category(category):
+        if payload.is_active is False:
+            raise AdminOperationNotAllowedError(
+                f"Global category '{category.name}' cannot be archived or deleted."
+            )
+        if payload.name is not None and payload.name.lower() != category.name.lower():
+            raise AdminOperationNotAllowedError(
+                f"Global category '{category.name}' cannot be renamed."
+            )
 
     if payload.name is not None and payload.name.lower() != category.name.lower():
         duplicate = db.scalar(
@@ -367,12 +439,51 @@ def update_global_category(
             )
         category.name = payload.name
 
-    if payload.is_active is not None:
-        category.is_active = payload.is_active
+    if payload.is_active is False:
+        _reassign_transactions_to_other(db, category)
+        category.is_active = False
+    elif payload.is_active is True:
+        category.is_active = True
 
     db.commit()
     db.refresh(category)
     return AdminCategoryResponse.model_validate(category)
+
+
+def delete_global_category(db: Session, category_id: int) -> None:
+    """Permanently delete a global category and reassign its transactions to 'Other' (F7)."""
+    category = db.scalar(
+        select(Category).where(Category.id == category_id, Category.user_id.is_(None))
+    )
+    if category is None:
+        raise AdminResourceNotFoundError("Global category not found.")
+
+    if is_protected_other_category(category):
+        raise AdminOperationNotAllowedError(
+            f"Global category '{category.name}' cannot be archived or deleted."
+        )
+
+    other_category = _reassign_transactions_to_other(db, category)
+
+    budgets = list(
+        db.scalars(select(MonthlyBudget).where(MonthlyBudget.category_id == category.id)).all()
+    )
+    for budget in budgets:
+        existing_other_budget = db.scalar(
+            select(MonthlyBudget.id).where(
+                MonthlyBudget.user_id == budget.user_id,
+                MonthlyBudget.category_id == other_category.id,
+                MonthlyBudget.month == budget.month,
+            )
+        )
+        if existing_other_budget is not None:
+            db.delete(budget)
+        else:
+            budget.category_id = other_category.id
+
+    db.flush()
+    db.delete(category)
+    db.commit()
 
 
 def _get_points_tier_badges(db: Session) -> list[Badge]:

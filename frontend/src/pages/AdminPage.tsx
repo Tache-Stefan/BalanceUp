@@ -5,6 +5,7 @@ import { AppLayout } from "../components/layout/AppLayout";
 import { useAuth } from "../hooks/useAuth";
 import {
   createAdminCategory,
+  deleteAdminCategory,
   downloadAuditLogCsv,
   getAdminGamificationRules,
   getAdminStats,
@@ -40,6 +41,11 @@ function formatShortDate(isoString: string): string {
 
 function formatNumber(value: number): string {
   return value.toLocaleString("en-US");
+}
+
+function isProtectedOtherCategory(name: string): boolean {
+  const normalized = name.trim().toLowerCase();
+  return normalized === "other" || normalized === "other expense" || normalized === "other income";
 }
 
 function CategoryGlyph({ name }: { name: string }) {
@@ -370,6 +376,16 @@ export function AdminPage() {
       setCategories((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     } catch (error: unknown) {
       setActionBanner(error instanceof Error ? error.message : "Could not update global category.");
+    }
+  };
+
+  const handleDeleteCategory = async (cat: AdminCategoryItem) => {
+    setActionBanner(null);
+    try {
+      await deleteAdminCategory(cat.id);
+      setCategories((prev) => prev.filter((item) => item.id !== cat.id));
+    } catch (error: unknown) {
+      setActionBanner(error instanceof Error ? error.message : "Could not delete global category.");
     }
   };
 
@@ -738,28 +754,49 @@ export function AdminPage() {
                   </div>
 
                   <ul className="admin-category-list">
-                    {visibleCategories.map((cat) => (
-                      <li
-                        key={cat.id}
-                        className={`admin-category-item${
-                          cat.is_active ? "" : " admin-category-item--inactive"
-                        }`}
-                      >
-                        <span className="admin-category-item__main">
-                          <span className="admin-category-item__icon">
-                            <CategoryGlyph name={cat.name} />
-                          </span>
-                          <span>{cat.name}</span>
-                        </span>
-                        <button
-                          type="button"
-                          className="admin-category-toggle"
-                          onClick={() => void handleToggleCategoryActive(cat)}
+                    {visibleCategories.map((cat) => {
+                      const isProtected = isProtectedOtherCategory(cat.name);
+                      return (
+                        <li
+                          key={cat.id}
+                          className={`admin-category-item${
+                            cat.is_active ? "" : " admin-category-item--inactive"
+                          }`}
                         >
-                          {cat.is_active ? "Archive" : "Restore"}
-                        </button>
-                      </li>
-                    ))}
+                          <span className="admin-category-item__main">
+                            <span className="admin-category-item__icon">
+                              <CategoryGlyph name={cat.name} />
+                            </span>
+                            <span>{cat.name}</span>
+                          </span>
+                          {isProtected ? (
+                            <span
+                              className="admin-category-protected"
+                              title="Default fallback category cannot be archived or deleted"
+                            >
+                              Default
+                            </span>
+                          ) : (
+                            <span className="admin-category-actions">
+                              <button
+                                type="button"
+                                className="admin-category-toggle"
+                                onClick={() => void handleToggleCategoryActive(cat)}
+                              >
+                                {cat.is_active ? "Archive" : "Restore"}
+                              </button>
+                              <button
+                                type="button"
+                                className="admin-category-toggle admin-category-toggle--danger"
+                                onClick={() => void handleDeleteCategory(cat)}
+                              >
+                                Delete
+                              </button>
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
 
                   <form className="admin-category-form" onSubmit={(e) => void handleAddCategory(e)}>

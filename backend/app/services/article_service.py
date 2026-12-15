@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+import math
 import re
 
 from sqlalchemy import and_, func, or_, select
@@ -29,6 +30,40 @@ _MARKDOWN_DECORATION_RE = re.compile(r"[*_`~]+")
 _HEADING_PREFIX_RE = re.compile(r"^#{1,6}\s*")
 _BLOCKQUOTE_PREFIX_RE = re.compile(r"^>\s*")
 _LIST_PREFIX_RE = re.compile(r"^(?:[-*+]\s+|\d+\.\s+)")
+_WORD_RE = re.compile(r"\b\w+\b")
+_WHITESPACE_RE = re.compile(r"\s+")
+
+READING_WORDS_PER_MINUTE = 100
+READING_CHARS_PER_MINUTE = 500
+
+
+def _strip_markdown_plain_text(content: str) -> str:
+    """Strip common markdown syntax from article content to obtain plain readable text."""
+    plain_lines: list[str] = []
+    for raw_line in content.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        cleaned = _HEADING_PREFIX_RE.sub("", line)
+        cleaned = _BLOCKQUOTE_PREFIX_RE.sub("", cleaned)
+        cleaned = _LIST_PREFIX_RE.sub("", cleaned)
+        cleaned = _MARKDOWN_LINK_RE.sub(r"\1", cleaned)
+        cleaned = _MARKDOWN_DECORATION_RE.sub("", cleaned).strip()
+        if cleaned:
+            plain_lines.append(cleaned)
+    return " ".join(plain_lines)
+
+
+def calculate_reading_time_minutes(content: str) -> int:
+    """Estimate reading time in whole minutes from word and character counts (minimum 1 min)."""
+    plain_text = _strip_markdown_plain_text(content)
+    word_count = len(_WORD_RE.findall(plain_text))
+    char_count = len(_WHITESPACE_RE.sub("", plain_text))
+    estimated = max(
+        word_count / READING_WORDS_PER_MINUTE,
+        char_count / READING_CHARS_PER_MINUTE,
+    )
+    return max(1, math.ceil(estimated))
 
 
 def build_article_excerpt(content: str, max_length: int = 155) -> str:
@@ -209,7 +244,7 @@ def create_article(
         author_id=author.id,
         title=payload.title,
         topic=payload.topic,
-        reading_time_minutes=payload.reading_time_minutes,
+        reading_time_minutes=calculate_reading_time_minutes(payload.content),
         content=payload.content,
         status=payload.status,
         published_at=now if payload.status == ArticleStatus.PUBLISHED else None,
@@ -243,10 +278,9 @@ def update_article(
         article.title = payload.title
     if payload.topic is not None:
         article.topic = payload.topic
-    if payload.reading_time_minutes is not None:
-        article.reading_time_minutes = payload.reading_time_minutes
     if payload.content is not None:
         article.content = payload.content
+        article.reading_time_minutes = calculate_reading_time_minutes(payload.content)
     if payload.status is not None:
         article.status = payload.status
         if payload.status == ArticleStatus.PUBLISHED:
