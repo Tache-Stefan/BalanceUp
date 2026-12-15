@@ -570,6 +570,12 @@
   display: inline-flex;
 }
 
+.admin-category-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
 .admin-category-toggle {
   background: none;
   border: none;
@@ -582,6 +588,23 @@
 .admin-category-toggle:hover {
   color: #18422b;
   text-decoration: underline;
+}
+
+.admin-category-toggle--danger {
+  color: #a63d3d;
+}
+
+.admin-category-toggle--danger:hover {
+  color: #7f1d1d;
+}
+
+.admin-category-protected {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #6b7d73;
+  background-color: #eef3f0;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
 }
 
 .admin-category-form {

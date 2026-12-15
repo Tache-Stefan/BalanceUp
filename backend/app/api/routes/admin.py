@@ -23,6 +23,7 @@ from app.services.admin_service import (
     AdminResourceNotFoundError,
     build_audit_log_csv,
     create_global_category,
+    delete_global_category,
     get_gamification_rules,
     get_platform_stats,
     list_global_categories,
@@ -160,6 +161,27 @@ def update_admin_category_endpoint(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except AdminConflictError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except AdminOperationNotAllowedError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/categories/{category_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_admin_category_endpoint(
+    category_id: int,
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Delete a global category and reassign its transactions to 'Other'."""
+    try:
+        delete_global_category(db, category_id)
+    except AdminResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except AdminOperationNotAllowedError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get(

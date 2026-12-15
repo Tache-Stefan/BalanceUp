@@ -110,6 +110,13 @@ export function updateAdminCategory(
   });
 }
 
+export function deleteAdminCategory(categoryId: number): Promise<void> {
+  return apiRequest<void>(`${ADMIN_PREFIX}/categories/${categoryId}`, {
+    method: "DELETE",
+    auth: true,
+  });
+}
+
 export function getAdminGamificationRules(): Promise<AdminGamificationRules> {
   return apiRequest<AdminGamificationRules>(`${ADMIN_PREFIX}/gamification-rules`, {
     method: "GET",

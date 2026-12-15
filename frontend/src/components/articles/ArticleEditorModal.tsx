@@ -7,6 +7,7 @@ import {
   type ArticleStatus,
   type ArticleTopic,
 } from "../../types/article";
+import { calculateReadingTimeMinutes, countArticleWords } from "../../utils/article";
 
 export interface ArticleEditorModalProps {
   isOpen: boolean;
@@ -18,20 +19,7 @@ export interface ArticleEditorModalProps {
 
 interface FormErrors {
   title?: string;
-  readingTime?: string;
   content?: string;
-}
-
-function parseReadingTimeMinutes(raw: string): number | null {
-  const match = raw.trim().match(/^(\d+)/);
-  if (!match) {
-    return null;
-  }
-  const value = Number.parseInt(match[1], 10);
-  if (!Number.isFinite(value) || value < 1 || value > 60) {
-    return null;
-  }
-  return value;
 }
 
 export function ArticleEditorModal({
@@ -43,13 +31,13 @@ export function ArticleEditorModal({
 }: ArticleEditorModalProps) {
   const [title, setTitle] = useState(editingArticle?.title ?? "");
   const [topic, setTopic] = useState<ArticleTopic>(editingArticle?.topic ?? "Basics");
-  const [readingTimeInput, setReadingTimeInput] = useState(
-    editingArticle ? `${editingArticle.reading_time_minutes} min read` : "4 min read",
-  );
   const [content, setContent] = useState(editingArticle?.content ?? "");
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const estimatedMinutes = calculateReadingTimeMinutes(content);
+  const wordCount = countArticleWords(content);
 
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const contentTextareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -101,7 +89,6 @@ export function ArticleEditorModal({
     const nextErrors: FormErrors = {};
     const trimmedTitle = title.trim();
     const trimmedContent = content.trim();
-    const parsedMinutes = parseReadingTimeMinutes(readingTimeInput);
 
     if (trimmedTitle.length < 3) {
       nextErrors.title = "Article title must be at least 3 characters.";
@@ -109,16 +96,12 @@ export function ArticleEditorModal({
       nextErrors.title = "Article title cannot exceed 200 characters.";
     }
 
-    if (parsedMinutes === null) {
-      nextErrors.readingTime = "Enter a reading time between 1 and 60 minutes (e.g., 4 min read).";
-    }
-
     if (trimmedContent.length < 10) {
       nextErrors.content = "Article content must be at least 10 characters.";
     }
 
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0 || parsedMinutes === null) {
+    if (Object.keys(nextErrors).length > 0) {
       return;
     }
 
@@ -129,7 +112,6 @@ export function ArticleEditorModal({
         {
           title: trimmedTitle,
           topic,
-          reading_time_minutes: parsedMinutes,
           content: trimmedContent,
           status: targetStatus,
         },
@@ -249,21 +231,17 @@ export function ArticleEditorModal({
             </div>
 
             <div className="article-editor-field">
-              <label htmlFor="article-reading-time-input" className="article-editor-label">
-                Estimated Reading Time
-              </label>
-              <input
-                id="article-reading-time-input"
-                type="text"
-                className="article-editor-input"
-                placeholder="e.g., 4 min read"
-                value={readingTimeInput}
-                onChange={(event) => setReadingTimeInput(event.target.value)}
-                disabled={isSubmitting}
-              />
-              {errors.readingTime && (
-                <span className="article-editor-error">{errors.readingTime}</span>
-              )}
+              <span className="article-editor-label">Estimated Reading Time</span>
+              <div
+                className="article-editor-readonly"
+                aria-live="polite"
+                data-testid="article-reading-time-estimate"
+              >
+                <strong>{estimatedMinutes} min read</strong>
+                <span>
+                  Auto-calculated ({wordCount} {wordCount === 1 ? "word" : "words"})
+                </span>
+              </div>
             </div>
           </div>
 

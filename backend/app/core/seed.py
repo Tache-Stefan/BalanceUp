@@ -21,6 +21,7 @@ from app.models.enums import (
 from app.models.finance import Category
 from app.models.gamification import Badge, Challenge, UserChallenge
 from app.models.user import ModeratorProfile, User
+from app.services.article_service import calculate_reading_time_minutes
 
 DEFAULT_GLOBAL_CATEGORIES: tuple[tuple[str, CategoryType], ...] = (
     # Income
@@ -425,7 +426,7 @@ def seed_default_articles(db: Session) -> int:
     now = datetime.now(UTC)
     inserted = 0
 
-    for title, topic, reading_time_minutes, content in DEFAULT_ARTICLES:
+    for title, topic, _legacy_reading_time, content in DEFAULT_ARTICLES:
         if title.lower() in existing_titles:
             continue
         db.add(
@@ -433,7 +434,7 @@ def seed_default_articles(db: Session) -> int:
                 author_id=moderator.id,
                 title=title,
                 topic=topic,
-                reading_time_minutes=reading_time_minutes,
+                reading_time_minutes=calculate_reading_time_minutes(content),
                 content=content,
                 status=ArticleStatus.PUBLISHED,
                 published_at=now,

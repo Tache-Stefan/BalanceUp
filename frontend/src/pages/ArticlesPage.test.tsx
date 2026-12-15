@@ -128,12 +128,11 @@ describe("ArticlesPage", () => {
     fireEvent.change(screen.getByLabelText(/Category/i), {
       target: { value: "Student Life" },
     });
-    fireEvent.change(screen.getByLabelText(/Estimated Reading Time/i), {
-      target: { value: "5 min read" },
-    });
+    expect(screen.queryByLabelText(/Estimated Reading Time/i)).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Content/i), {
       target: { value: "Plan three quick meals each week to avoid impulsive delivery orders." },
     });
+    expect(screen.getByTestId("article-reading-time-estimate")).toHaveTextContent("1 min read");
 
     fireEvent.click(screen.getByRole("button", { name: /Publish Article/i }));
 
@@ -141,7 +140,6 @@ describe("ArticlesPage", () => {
       expect(articleService.createArticle).toHaveBeenCalledWith({
         title: "5 Practical Ways to Cut Down on Food Delivery",
         topic: "Student Life",
-        reading_time_minutes: 5,
         content: "Plan three quick meals each week to avoid impulsive delivery orders.",
         status: "published",
       });

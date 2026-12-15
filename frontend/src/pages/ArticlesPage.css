@@ -715,6 +715,25 @@
   box-shadow: 0 0 0 3px rgba(27, 77, 51, 0.1);
 }
 
+.article-editor-readonly {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.65rem;
+  border: 1px dashed #c8d6ce;
+  background-color: #f6faf7;
+  color: #21372b;
+  font-size: 0.875rem;
+}
+
+.article-editor-readonly span {
+  font-size: 0.78rem;
+  color: #5e7267;
+}
+
 .article-editor-box {
   border: 1px solid #d9e2dc;
   border-radius: 0.75rem;

@@ -33,7 +33,6 @@ export interface ArticleListResponse {
 export interface ArticleCreatePayload {
   title: string;
   topic: ArticleTopic;
-  reading_time_minutes: number;
   content: string;
   status: ArticleStatus;
 }
@@ -41,7 +40,6 @@ export interface ArticleCreatePayload {
 export interface ArticleUpdatePayload {
   title?: string;
   topic?: ArticleTopic;
-  reading_time_minutes?: number;
   content?: string;
   status?: ArticleStatus;
 }

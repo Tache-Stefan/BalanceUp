@@ -1,8 +1,13 @@
+from datetime import date
+from decimal import Decimal
+
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import create_access_token, hash_password
-from app.models.enums import UserRole, VerificationStatus
+from app.models.enums import CategoryType, UserRole, VerificationStatus
+from app.models.finance import Category, MonthlyBudget, Transaction
 from app.models.user import ModeratorProfile, User
 
 
@@ -238,3 +243,137 @@ def test_admin_categories_and_gamification_rules(
             "gold_points": 600,
         },
     )
+
+
+def test_admin_category_archive_and_delete_reassigns_transactions_and_protects_other(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    _, admin_headers = _create_user(
+        db_session,
+        email="cat.admin@example.com",
+        display_name="Category Admin",
+        role=UserRole.ADMIN,
+    )
+    student, _ = _create_user(
+        db_session,
+        email="cat.student@example.com",
+        display_name="Category Student",
+        role=UserRole.USER,
+    )
+
+    other_expense = db_session.scalar(
+        select(Category).where(
+            Category.user_id.is_(None),
+            Category.type == CategoryType.EXPENSE,
+            Category.name == "Other Expense",
+        )
+    )
+    other_income = db_session.scalar(
+        select(Category).where(
+            Category.user_id.is_(None),
+            Category.type == CategoryType.INCOME,
+            Category.name == "Other Income",
+        )
+    )
+    assert other_expense is not None
+    assert other_income is not None
+
+    # Protected "Other" categories cannot be archived, renamed, or deleted
+    assert (
+        client.patch(
+            f"/api/v1/admin/categories/{other_expense.id}",
+            headers=admin_headers,
+            json={"is_active": False},
+        ).status_code
+        == 400
+    )
+    assert (
+        client.patch(
+            f"/api/v1/admin/categories/{other_expense.id}",
+            headers=admin_headers,
+            json={"name": "Misc"},
+        ).status_code
+        == 400
+    )
+    assert (
+        client.delete(
+            f"/api/v1/admin/categories/{other_expense.id}",
+            headers=admin_headers,
+        ).status_code
+        == 400
+    )
+    assert (
+        client.delete(
+            f"/api/v1/admin/categories/{other_income.id}",
+            headers=admin_headers,
+        ).status_code
+        == 400
+    )
+
+    # Create a custom global expense category and attach a user transaction
+    exp_cat_resp = client.post(
+        "/api/v1/admin/categories",
+        headers=admin_headers,
+        json={"name": "Campus Coffee", "type": "expense"},
+    )
+    assert exp_cat_resp.status_code == 201
+    exp_cat_id = exp_cat_resp.json()["id"]
+
+    exp_tx = Transaction(
+        user_id=student.id,
+        category_id=exp_cat_id,
+        amount=Decimal("24.50"),
+        transaction_date=date(2026, 12, 10),
+        description="Latte",
+    )
+    db_session.add(exp_tx)
+    db_session.commit()
+
+    # Archiving moves the transaction to Other Expense
+    archive_resp = client.patch(
+        f"/api/v1/admin/categories/{exp_cat_id}",
+        headers=admin_headers,
+        json={"is_active": False},
+    )
+    assert archive_resp.status_code == 200
+    assert archive_resp.json()["is_active"] is False
+
+    db_session.refresh(exp_tx)
+    assert exp_tx.category_id == other_expense.id
+
+    # Create a custom global income category and attach a transaction + budget
+    inc_cat_resp = client.post(
+        "/api/v1/admin/categories",
+        headers=admin_headers,
+        json={"name": "Tutoring", "type": "income"},
+    )
+    assert inc_cat_resp.status_code == 201
+    inc_cat_id = inc_cat_resp.json()["id"]
+
+    inc_tx = Transaction(
+        user_id=student.id,
+        category_id=inc_cat_id,
+        amount=Decimal("150.00"),
+        transaction_date=date(2026, 12, 11),
+        description="Math tutoring",
+    )
+    inc_budget = MonthlyBudget(
+        user_id=student.id,
+        category_id=inc_cat_id,
+        month=date(2026, 12, 1),
+        limit_amount=Decimal("500.00"),
+    )
+    db_session.add_all([inc_tx, inc_budget])
+    db_session.commit()
+
+    # Deleting moves the transaction to Other Income and removes the category
+    delete_resp = client.delete(
+        f"/api/v1/admin/categories/{inc_cat_id}",
+        headers=admin_headers,
+    )
+    assert delete_resp.status_code == 204
+
+    db_session.refresh(inc_tx)
+    assert inc_tx.category_id == other_income.id
+    assert db_session.get(Category, inc_cat_id) is None

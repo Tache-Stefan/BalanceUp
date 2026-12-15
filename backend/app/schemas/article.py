@@ -31,7 +31,6 @@ class ArticleCreateRequest(BaseModel):
 
     title: str = Field(..., min_length=3, max_length=200)
     topic: ArticleTopic = "Basics"
-    reading_time_minutes: int = Field(default=3, ge=1, le=60)
     content: str = Field(..., min_length=10, max_length=20000)
     status: ArticleStatus = ArticleStatus.DRAFT
 
@@ -53,7 +52,6 @@ class ArticleUpdateRequest(BaseModel):
 
     title: str | None = Field(default=None, min_length=3, max_length=200)
     topic: ArticleTopic | None = None
-    reading_time_minutes: int | None = Field(default=None, ge=1, le=60)
     content: str | None = Field(default=None, min_length=10, max_length=20000)
     status: ArticleStatus | None = None
 
