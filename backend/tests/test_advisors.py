@@ -464,3 +464,127 @@ def test_moderator_duration_validation_rejects_excessive_months(
         },
     )
     assert bad_resp.status_code == 422
+
+
+def test_user_advisor_application_with_attachments_and_admin_review(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    applicant, applicant_headers = _create_user(
+        db_session,
+        email="applicant.advisor@example.com",
+        display_name="Applicant Ana",
+        role=UserRole.USER,
+    )
+    _, admin_headers = _create_user(
+        db_session,
+        email="reviewer.admin@example.com",
+        display_name="Reviewer Admin",
+        role=UserRole.ADMIN,
+    )
+
+    # Initially no application exists
+    initial = client.get("/api/v1/advisors/application", headers=applicant_headers)
+    assert initial.status_code == 200
+    assert initial.json() is None
+
+    # Unsupported extension is rejected with 422
+    bad_ext = client.post(
+        "/api/v1/advisors/application",
+        headers=applicant_headers,
+        data={
+            "accreditation_details": "Certified Financial Planner with 4 years of coaching.",
+        },
+        files=[("attachments", ("malware.exe", b"MZ...", "application/octet-stream"))],
+    )
+    assert bad_ext.status_code == 422
+
+    # Valid submission with two attachments
+    submit_resp = client.post(
+        "/api/v1/advisors/application",
+        headers=applicant_headers,
+        data={
+            "accreditation_details": "CFP certified, 4 years mentoring university students.",
+            "specialization": "Student Budgeting & Savings",
+            "experience_years": "4",
+        },
+        files=[
+            ("attachments", ("cfp-certificate.pdf", b"%PDF-1.4 fake pdf", "application/pdf")),
+            ("attachments", ("resume.txt", b"Resume content here", "text/plain")),
+        ],
+    )
+    assert submit_resp.status_code == 201
+    app_data = submit_resp.json()
+    assert app_data["verification_status"] == "pending"
+    assert app_data["specialization"] == "Student Budgeting & Savings"
+    assert app_data["experience_years"] == 4
+    assert len(app_data["attachments"]) == 2
+    att_id = app_data["attachments"][0]["id"]
+
+    # Duplicate submission while pending is blocked with 409
+    dup_resp = client.post(
+        "/api/v1/advisors/application",
+        headers=applicant_headers,
+        data={"accreditation_details": "Trying to submit twice while still pending."},
+    )
+    assert dup_resp.status_code == 409
+
+    # Admin sees pending applicant with attachment metadata
+    pending_users = client.get(
+        "/api/v1/admin/users?verification_status=pending",
+        headers=admin_headers,
+    )
+    assert pending_users.status_code == 200
+    matching = [u for u in pending_users.json()["items"] if u["id"] == applicant.id]
+    assert len(matching) == 1
+    assert len(matching[0]["moderator_profile"]["attachments"]) == 2
+
+    # Regular user cannot download admin attachment endpoint
+    assert (
+        client.get(
+            f"/api/v1/admin/users/{applicant.id}/advisor-attachments/{att_id}",
+            headers=applicant_headers,
+        ).status_code
+        == 403
+    )
+
+    # Admin downloads attachment bytes
+    dl_resp = client.get(
+        f"/api/v1/admin/users/{applicant.id}/advisor-attachments/{att_id}",
+        headers=admin_headers,
+    )
+    assert dl_resp.status_code == 200
+    assert dl_resp.content == b"%PDF-1.4 fake pdf"
+    assert "application/pdf" in dl_resp.headers["content-type"]
+
+    # Admin rejects -> applicant can resubmit -> admin approves & grants moderator role
+    reject_resp = client.post(
+        f"/api/v1/admin/users/{applicant.id}/moderator-verification",
+        headers=admin_headers,
+        json={"decision": "rejected"},
+    )
+    assert reject_resp.status_code == 200
+    assert reject_resp.json()["moderator_profile"]["verification_status"] == "rejected"
+
+    resubmit_resp = client.post(
+        "/api/v1/advisors/application",
+        headers=applicant_headers,
+        data={
+            "accreditation_details": "Updated CFP license #98765 with full diploma attached.",
+            "specialization": "Emergency Funds",
+            "experience_years": "5",
+        },
+        files=[("attachments", ("diploma.pdf", b"%PDF-1.4 updated", "application/pdf"))],
+    )
+    assert resubmit_resp.status_code == 201
+    assert resubmit_resp.json()["verification_status"] == "pending"
+    assert len(resubmit_resp.json()["attachments"]) == 1
+
+    approve_resp = client.post(
+        f"/api/v1/admin/users/{applicant.id}/moderator-verification",
+        headers=admin_headers,
+        json={"decision": "approved"},
+    )
+    assert approve_resp.status_code == 200
+    assert approve_resp.json()["role"] == "moderator"
+    assert approve_resp.json()["moderator_profile"]["verification_status"] == "approved"

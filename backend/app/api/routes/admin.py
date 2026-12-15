@@ -24,6 +24,7 @@ from app.services.admin_service import (
     build_audit_log_csv,
     create_global_category,
     delete_global_category,
+    get_advisor_application_attachment,
     get_gamification_rules,
     get_platform_stats,
     list_global_categories,
@@ -105,6 +106,30 @@ def review_moderator_verification_endpoint(
         return review_moderator_verification(db, current_admin, user_id, payload.decision)
     except AdminResourceNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get(
+    "/users/{user_id}/advisor-attachments/{attachment_id}",
+    status_code=status.HTTP_200_OK,
+)
+def download_advisor_attachment_endpoint(
+    user_id: int,
+    attachment_id: int,
+    _admin: User = Depends(require_roles(UserRole.ADMIN)),
+    db: Session = Depends(get_db),
+) -> Response:
+    """Download a supporting document uploaded with an advisor application (admin only)."""
+    try:
+        attachment = get_advisor_application_attachment(db, user_id, attachment_id)
+    except AdminResourceNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+    safe_filename = attachment.filename.replace('"', "").replace("\r", "").replace("\n", "")
+    return Response(
+        content=attachment.file_data,
+        media_type=attachment.content_type,
+        headers={"Content-Disposition": f'attachment; filename="{safe_filename}"'},
+    )
 
 
 @router.get(

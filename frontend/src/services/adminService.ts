@@ -153,3 +153,30 @@ export async function downloadAuditLogCsv(): Promise<void> {
   link.remove();
   window.URL.revokeObjectURL(url);
 }
+
+export async function downloadAdminAdvisorAttachment(
+  userId: number,
+  attachmentId: number,
+  filename: string,
+): Promise<void> {
+  const token = getToken();
+  const response = await fetch(
+    `${API_BASE_URL}${ADMIN_PREFIX}/users/${userId}/advisor-attachments/${attachmentId}`,
+    {
+      method: "GET",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    },
+  );
+  if (!response.ok) {
+    throw new Error("Could not download attachment.");
+  }
+  const fileBlob = await response.blob();
+  const url = window.URL.createObjectURL(fileBlob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(url);
+}

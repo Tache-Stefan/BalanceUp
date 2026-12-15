@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_active_user, require_roles
@@ -6,6 +6,7 @@ from app.core.database import get_db
 from app.models.enums import UserRole
 from app.models.user import User
 from app.schemas.advisor import (
+    AdvisorApplicationResponse,
     AdvisorMarketplaceResponse,
     AdvisorProfileUpdateRequest,
     AdvisorReviewCreateRequest,
@@ -21,10 +22,12 @@ from app.services.advisor_service import (
     AdvisorForbiddenError,
     AdvisorNotFoundError,
     get_moderator_dashboard,
+    get_my_advisor_application,
     get_student_enrollments,
     list_marketplace_advisors,
     purchase_saving_plan_mock,
     reply_to_advisor_review,
+    submit_advisor_application,
     submit_advisor_review,
     upsert_moderator_profile,
 )
@@ -40,6 +43,63 @@ def list_advisors_endpoint(
 ) -> AdvisorMarketplaceResponse:
     """List verified, publicly listed financial advisors, recent reviews, and user enrollments."""
     return list_marketplace_advisors(db, current_user, search=search)
+
+
+@router.get(
+    "/application",
+    response_model=AdvisorApplicationResponse | None,
+    status_code=status.HTTP_200_OK,
+)
+def get_my_advisor_application_endpoint(
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+) -> AdvisorApplicationResponse | None:
+    """Return the authenticated user's advisor application status and attachments."""
+    return get_my_advisor_application(db, current_user)
+
+
+@router.post(
+    "/application",
+    response_model=AdvisorApplicationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_advisor_application_endpoint(
+    accreditation_details: str = Form(...),
+    specialization: str | None = Form(default=None),
+    experience_years: int | None = Form(default=None),
+    attachments: list[UploadFile] = File(default=[]),
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+) -> AdvisorApplicationResponse:
+    """Submit a user's application (with optional file attachments) to become an advisor."""
+    parsed_files: list[tuple[str, str, bytes]] = []
+    for upload in attachments:
+        data = await upload.read()
+        parsed_files.append(
+            (
+                upload.filename or "attachment",
+                upload.content_type or "application/octet-stream",
+                data,
+            )
+        )
+    try:
+        return submit_advisor_application(
+            db,
+            current_user,
+            accreditation_details=accreditation_details,
+            specialization=specialization,
+            experience_years=experience_years,
+            files=parsed_files,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except AdvisorForbiddenError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except AdvisorConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @router.get(

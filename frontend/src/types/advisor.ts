@@ -4,6 +4,31 @@ export type ConsultationStatus =
   "pending" | "awaiting_payment" | "confirmed" | "completed" | "rejected" | "cancelled";
 export type PaymentStatus = "pending" | "succeeded" | "failed" | "refunded";
 
+export interface AdvisorApplicationAttachment {
+  id: number;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  uploaded_at: string;
+}
+
+export interface AdvisorApplication {
+  verification_status: VerificationStatus;
+  specialization: string | null;
+  experience_years: number | null;
+  accreditation_details: string;
+  verified_at: string | null;
+  created_at: string;
+  attachments: AdvisorApplicationAttachment[];
+}
+
+export interface AdvisorApplicationSubmitPayload {
+  accreditation_details: string;
+  specialization?: string;
+  experience_years?: number | null;
+  attachments?: File[];
+}
+
 export interface AdvisorReviewItem {
   id: number;
   advisor_id: number;

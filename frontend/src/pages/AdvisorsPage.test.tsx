@@ -186,6 +186,7 @@ describe("AdvisorsPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(advisorService.listAdvisors).mockResolvedValue(MARKETPLACE_RESPONSE);
+    vi.mocked(advisorService.getMyAdvisorApplication).mockResolvedValue(null);
     vi.mocked(advisorService.getMyAdvisorDashboard).mockResolvedValue(MODERATOR_DASHBOARD_RESPONSE);
   });
 
@@ -373,5 +374,61 @@ describe("AdvisorsPage", () => {
         "Thank you Andrei! Glad it helped.",
       );
     });
+  });
+
+  it("allows a regular user to submit an advisor application with attachments", async () => {
+    vi.mocked(advisorService.submitAdvisorApplication).mockResolvedValue({
+      verification_status: "pending",
+      specialization: "Student Budgeting",
+      experience_years: 3,
+      accreditation_details: "CFA Level I candidate with 3 years of budgeting workshops.",
+      verified_at: null,
+      created_at: "2026-12-15T10:00:00Z",
+      attachments: [
+        {
+          id: 11,
+          filename: "certificate.pdf",
+          content_type: "application/pdf",
+          size_bytes: 1200,
+          uploaded_at: "2026-12-15T10:00:00Z",
+        },
+      ],
+    });
+
+    renderAdvisorsPage("user");
+
+    const applyBtn = await screen.findByRole("button", { name: /Become an Advisor/i });
+    fireEvent.click(applyBtn);
+
+    fireEvent.change(screen.getByLabelText(/^Specialization$/i), {
+      target: { value: "Student Budgeting" },
+    });
+    fireEvent.change(screen.getByLabelText(/Years of Experience/i), {
+      target: { value: "3" },
+    });
+    fireEvent.change(screen.getByLabelText(/Accreditation, Qualifications/i), {
+      target: { value: "CFA Level I candidate with 3 years of budgeting workshops." },
+    });
+
+    const file = new File(["%PDF-1.4"], "certificate.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText(/Supporting Attachments/i), {
+      target: { files: [file] },
+    });
+    expect(screen.getByText(/certificate\.pdf/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Submit Application/i }));
+
+    await waitFor(() => {
+      expect(advisorService.submitAdvisorApplication).toHaveBeenCalledWith({
+        accreditation_details: "CFA Level I candidate with 3 years of budgeting workshops.",
+        specialization: "Student Budgeting",
+        experience_years: 3,
+        attachments: [file],
+      });
+    });
+
+    expect(
+      await screen.findByRole("button", { name: /Advisor Application Pending/i }),
+    ).toBeInTheDocument();
   });
 });

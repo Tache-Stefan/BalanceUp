@@ -9,6 +9,7 @@ from app.models import Base as ModelsBase
 EXPECTED_TABLES = {
     "users",
     "moderator_profiles",
+    "advisor_application_attachments",
     "categories",
     "transactions",
     "monthly_budgets",

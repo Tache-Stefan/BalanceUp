@@ -129,6 +129,19 @@ CREATE TABLE moderator_profiles (
     )
 );
 
+CREATE TABLE advisor_application_attachments (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES moderator_profiles(user_id) ON DELETE CASCADE,
+    filename VARCHAR(255) NOT NULL,
+    content_type VARCHAR(120) NOT NULL,
+    size_bytes INTEGER NOT NULL CHECK (size_bytes > 0),
+    file_data BYTEA NOT NULL,
+    uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX ix_advisor_attachments_user
+    ON advisor_application_attachments (user_id);
+
 
 -- =========================================================
 -- 4. CATEGORIES

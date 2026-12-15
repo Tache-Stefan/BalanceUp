@@ -786,3 +786,49 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Advisor Application Attachments in Admin Review Modal */
+.admin-attachments-box {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.admin-attachments-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.admin-attachment-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.6rem;
+  background-color: #f4f7f5;
+  border: 1px solid #dfe8e2;
+  font-size: 0.84rem;
+}
+
+.admin-attachment-item__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.admin-attachment-item__size {
+  font-size: 0.74rem;
+  color: #62756b;
+}
+
+.admin-btn--xs {
+  padding: 0.3rem 0.65rem;
+  font-size: 0.76rem;
+}
