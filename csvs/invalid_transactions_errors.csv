@@ -1,0 +1,14 @@
+Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance
+Card Payment,Current,2026-12-01 09:15:00,2026-12-01 09:15:05,Mega Image,-54.90,0.00,RON,COMPLETED,1445.10
+Card Payment,Current,2026-12-01 09:15:00,2026-12-01 09:15:05,Mega Image,-54.90,0.00,RON,COMPLETED,1445.10
+Card Payment,Current,,,Lidl (missing date),-82.40,0.00,RON,COMPLETED,1362.70
+Card Payment,Current,not-a-valid-date,2026-12-02 10:00:00,Kaufland (invalid date format),-115.00,0.00,RON,COMPLETED,1247.70
+Card Payment,Current,2026-12-03 14:20:00,2026-12-03 14:20:05,Glovo (missing amount),,0.00,RON,COMPLETED,1247.70
+Card Payment,Current,2026-12-04 18:45:00,2026-12-04 18:45:10,eMAG (non-numeric amount),abc.def,0.00,RON,COMPLETED,1247.70
+Card Payment,Current,2026-12-05 11:30:00,2026-12-05 11:30:02,Spotify (zero amount),0.00,0.00,RON,COMPLETED,1247.70
+Card Payment,Current,2026-12-06 16:00:00,2026-12-06 16:00:05,Uber (invalid fee),-32.50,free,RON,COMPLETED,1215.20
+Transfer,Current,2026-12-07 09:00:00,2026-12-07 09:00:01,Lottery Win (amount exceeds max),99999999999.99,0.00,RON,COMPLETED,99999999999.99
+Card Payment,Current,99/99/2026,,Broken Row (bad date + bad amount + bad fee),N/A,invalid,RON,COMPLETED,1215.20
+Card Payment,Current,2026-12-08 12:10:00,2026-12-08 12:10:04,Amazon DE (non-RON skipped),-29.99,0.00,EUR,COMPLETED,470.01
+Card Payment,Current,2026-12-09 19:05:00,,Bolt (pending state skipped),-24.00,0.00,RON,PENDING,1191.20
+Card Payment,Current,2026-12-10 08:30:00,2026-12-10 08:30:02,5 to go,-14.00,0.00,RON,COMPLETED,1177.20
