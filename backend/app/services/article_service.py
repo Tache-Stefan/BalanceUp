@@ -149,6 +149,7 @@ def list_articles(
     *,
     topic: str | None = None,
     search: str | None = None,
+    author_id: int | None = None,
     status_filter: ArticleStatus | None = None,
 ) -> ArticleListResponse:
     """List educational articles visible to the current user with optional filters."""
@@ -182,6 +183,9 @@ def list_articles(
     stmt = select(Article).options(joinedload(Article.author))
     if visibility is not None:
         stmt = stmt.where(visibility)
+
+    if author_id is not None:
+        stmt = stmt.where(Article.author_id == author_id)
 
     if status_filter is not None:
         if status_filter == ArticleStatus.DRAFT and current_user.role == UserRole.USER:

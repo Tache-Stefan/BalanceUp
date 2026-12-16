@@ -245,3 +245,111 @@ def test_article_reading_time_is_computed_from_words_and_characters(
     )
     assert char_heavy_resp.status_code == 201
     assert char_heavy_resp.json()["reading_time_minutes"] == 5
+
+
+def test_list_articles_filters_by_author_id_and_preserves_visibility(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    mod1, mod1_headers = _create_user(
+        db_session,
+        email="mod1.authorfilter@example.com",
+        display_name="Advisor One",
+        role=UserRole.MODERATOR,
+    )
+    mod2, mod2_headers = _create_user(
+        db_session,
+        email="mod2.authorfilter@example.com",
+        display_name="Advisor Two",
+        role=UserRole.MODERATOR,
+    )
+    _, user_headers = _create_user(
+        db_session,
+        email="student.authorfilter@example.com",
+        display_name="Student Reader",
+        role=UserRole.USER,
+    )
+
+    mod1_pub_1 = client.post(
+        "/api/v1/articles",
+        headers=mod1_headers,
+        json={
+            "title": "Advisor One First Guide",
+            "topic": "Basics",
+            "content": "First published guide by advisor one with enough content.",
+            "status": "published",
+        },
+    )
+    assert mod1_pub_1.status_code == 201
+
+    mod1_pub_2 = client.post(
+        "/api/v1/articles",
+        headers=mod1_headers,
+        json={
+            "title": "Advisor One Second Guide",
+            "topic": "Saving",
+            "content": "Second published guide by advisor one with enough content.",
+            "status": "published",
+        },
+    )
+    assert mod1_pub_2.status_code == 201
+
+    mod1_draft = client.post(
+        "/api/v1/articles",
+        headers=mod1_headers,
+        json={
+            "title": "Advisor One Unpublished Draft",
+            "topic": "Budgeting",
+            "content": "Private draft by advisor one that regular users should not see.",
+            "status": "draft",
+        },
+    )
+    assert mod1_draft.status_code == 201
+
+    mod2_pub = client.post(
+        "/api/v1/articles",
+        headers=mod2_headers,
+        json={
+            "title": "Advisor Two Guide",
+            "topic": "Student Life",
+            "content": "Published guide by advisor two with enough content.",
+            "status": "published",
+        },
+    )
+    assert mod2_pub.status_code == 201
+
+    # Regular user filtering by mod1 sees only mod1's published articles (no drafts, no mod2)
+    resp = client.get(f"/api/v1/articles?author_id={mod1.id}", headers=user_headers)
+    assert resp.status_code == 200
+    items = resp.json()["items"]
+    assert [item["id"] for item in items] == [mod1_pub_2.json()["id"], mod1_pub_1.json()["id"]]
+    assert all(item["author_id"] == mod1.id for item in items)
+    assert all(item["status"] == "published" for item in items)
+
+    # Regular user filtering by mod2 sees only mod2's published article
+    resp_mod2 = client.get(f"/api/v1/articles?author_id={mod2.id}", headers=user_headers)
+    assert resp_mod2.status_code == 200
+    assert [item["id"] for item in resp_mod2.json()["items"]] == [mod2_pub.json()["id"]]
+
+    # Moderator filtering by own author_id still sees own drafts unless status=published is passed
+    mod1_all = client.get(f"/api/v1/articles?author_id={mod1.id}", headers=mod1_headers)
+    assert mod1_all.status_code == 200
+    assert {item["id"] for item in mod1_all.json()["items"]} == {
+        mod1_pub_1.json()["id"],
+        mod1_pub_2.json()["id"],
+        mod1_draft.json()["id"],
+    }
+
+    mod1_pub_only = client.get(
+        f"/api/v1/articles?author_id={mod1.id}&status=published",
+        headers=mod1_headers,
+    )
+    assert mod1_pub_only.status_code == 200
+    assert {item["id"] for item in mod1_pub_only.json()["items"]} == {
+        mod1_pub_1.json()["id"],
+        mod1_pub_2.json()["id"],
+    }
+
+    # Invalid author_id (< 1) fails validation
+    invalid_resp = client.get("/api/v1/articles?author_id=0", headers=user_headers)
+    assert invalid_resp.status_code == 422

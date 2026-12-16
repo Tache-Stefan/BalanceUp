@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthContext, type AuthContextValue } from "../context/authContext";
 import * as advisorService from "../services/advisorService";
+import * as articleService from "../services/articleService";
 import type {
   AdvisorCatalogItem,
   AdvisorMarketplaceResponse,
@@ -11,10 +12,12 @@ import type {
   ModeratorAdvisorDashboardResponse,
   StudentPlanEnrollmentItem,
 } from "../types/advisor";
+import type { ArticleItem } from "../types/article";
 import type { AuthUser } from "../types/auth";
 import { AdvisorsPage } from "./AdvisorsPage";
 
 vi.mock("../services/advisorService");
+vi.mock("../services/articleService");
 
 const SAMPLE_REVIEW: AdvisorReviewItem = {
   id: 101,
@@ -188,6 +191,11 @@ describe("AdvisorsPage", () => {
     vi.mocked(advisorService.listAdvisors).mockResolvedValue(MARKETPLACE_RESPONSE);
     vi.mocked(advisorService.getMyAdvisorApplication).mockResolvedValue(null);
     vi.mocked(advisorService.getMyAdvisorDashboard).mockResolvedValue(MODERATOR_DASHBOARD_RESPONSE);
+    vi.mocked(articleService.listArticles).mockResolvedValue({
+      items: [],
+      published_count: 0,
+      draft_count: 0,
+    });
   });
 
   it("renders student marketplace, buys mock plan, and submits a review", async () => {
@@ -430,5 +438,74 @@ describe("AdvisorsPage", () => {
     expect(
       await screen.findByRole("button", { name: /Advisor Application Pending/i }),
     ).toBeInTheDocument();
+  });
+
+  it("loads and displays advisor published articles and opens reader modal in read-only mode", async () => {
+    const advisorArticles: ArticleItem[] = [
+      {
+        id: 501,
+        author_id: 20,
+        author_name: "Alex Popescu",
+        title: "Zero-Based Budgeting for Students",
+        topic: "Budgeting",
+        reading_time_minutes: 3,
+        excerpt: "Give every leu a clear job before the semester starts.",
+        content:
+          "Give every leu a clear job before the semester starts.\n\nTrack fixed rent first.",
+        status: "published",
+        published_at: "2026-12-05T09:00:00Z",
+        created_at: "2026-12-04T09:00:00Z",
+        updated_at: "2026-12-05T09:00:00Z",
+      },
+      {
+        id: 502,
+        author_id: 20,
+        author_name: "Alex Popescu",
+        title: "Building a 1,000 RON Dorm Buffer",
+        topic: "Saving",
+        reading_time_minutes: 2,
+        excerpt: "Automate small weekly transfers after each allowance.",
+        content: "Automate small weekly transfers after each allowance.",
+        status: "published",
+        published_at: "2026-11-28T09:00:00Z",
+        created_at: "2026-11-27T09:00:00Z",
+        updated_at: "2026-11-28T09:00:00Z",
+      },
+    ];
+    vi.mocked(articleService.listArticles).mockResolvedValue({
+      items: advisorArticles,
+      published_count: 2,
+      draft_count: 0,
+    });
+
+    renderAdvisorsPage("user");
+
+    expect(await screen.findByText("Alex Popescu")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /View Profile & Buy Plan/i }));
+
+    await waitFor(() => {
+      expect(articleService.listArticles).toHaveBeenCalledWith({
+        author_id: 20,
+        status: "published",
+      });
+    });
+
+    expect(await screen.findByText("Zero-Based Budgeting for Students")).toBeInTheDocument();
+    expect(screen.getByText("Building a 1,000 RON Dorm Buffer")).toBeInTheDocument();
+    expect(screen.getByText("2 articles")).toBeInTheDocument();
+    expect(
+      screen.getByText("Give every leu a clear job before the semester starts."),
+    ).toBeInTheDocument();
+
+    // Clicking an article opens ArticleReaderModal in read-only mode
+    fireEvent.click(screen.getByRole("button", { name: /Zero-Based Budgeting for Students/i }));
+
+    expect(await screen.findByText("Track fixed rent first.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Edit Article/i })).not.toBeInTheDocument();
+
+    // Closing the reader modal keeps the advisor profile modal open
+    fireEvent.click(screen.getByRole("button", { name: /Close article/i }));
+    expect(screen.queryByText("Track fixed rent first.")).not.toBeInTheDocument();
+    expect(screen.getByText("Background & Education")).toBeInTheDocument();
   });
 });

@@ -30,6 +30,11 @@ router = APIRouter(prefix="/articles", tags=["articles"])
 def list_articles_endpoint(
     topic: str | None = Query(default=None, description="Optional topic filter."),
     search: str | None = Query(default=None, description="Optional search query."),
+    author_id: int | None = Query(
+        default=None,
+        ge=1,
+        description="Optional author user ID filter.",
+    ),
     article_status: ArticleStatus | None = Query(
         default=None,
         alias="status",
@@ -44,6 +49,7 @@ def list_articles_endpoint(
         current_user,
         topic=topic,
         search=search,
+        author_id=author_id,
         status_filter=article_status,
     )
 

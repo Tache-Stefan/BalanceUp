@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
+import "../../pages/ArticlesPage.css";
+import { listArticles } from "../../services/articleService";
 import type { AdvisorCatalogItem, StudentPlanEnrollmentItem } from "../../types/advisor";
+import type { ArticleItem } from "../../types/article";
 import {
   computeEstimatedEndDate,
   formatDateShort,
@@ -9,6 +12,7 @@ import {
   getEnrollmentTiming,
   getInitials,
 } from "../../utils/advisorPlan";
+import { ArticleReaderModal } from "../articles/ArticleReaderModal";
 
 export interface AdvisorProfileModalProps {
   advisor: AdvisorCatalogItem | null;
@@ -94,18 +98,64 @@ export function AdvisorProfileModal({
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [isSubmittingReview, setIsSubmittingReview] = useState(false);
 
+  const [articlesState, setArticlesState] = useState<{
+    advisorId: number | null;
+    items: ArticleItem[];
+    error: string | null;
+  }>({ advisorId: null, items: [], error: null });
+  const [selectedArticle, setSelectedArticle] = useState<ArticleItem | null>(null);
+
+  useEffect(() => {
+    if (!advisor) {
+      return;
+    }
+
+    let cancelled = false;
+    const advisorId = advisor.user_id;
+
+    listArticles({ author_id: advisorId, status: "published" })
+      .then((response) => {
+        if (!cancelled) {
+          setArticlesState({
+            advisorId,
+            items: response.items ?? [],
+            error: null,
+          });
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setArticlesState({
+            advisorId,
+            items: [],
+            error: error instanceof Error ? error.message : "Failed to load advisor articles.",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [advisor]);
+
+  const isLoadingArticles = advisor !== null && articlesState.advisorId !== advisor.user_id;
+  const articles =
+    advisor && articlesState.advisorId === advisor.user_id ? articlesState.items : [];
+  const articlesError =
+    advisor && articlesState.advisorId === advisor.user_id ? articlesState.error : null;
+
   useEffect(() => {
     if (!advisor) {
       return;
     }
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !isBuying && !isSubmittingReview) {
+      if (event.key === "Escape" && !isBuying && !isSubmittingReview && !selectedArticle) {
         onClose();
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [advisor, isBuying, isSubmittingReview, onClose]);
+  }, [advisor, isBuying, isSubmittingReview, selectedArticle, onClose]);
 
   if (!advisor) {
     return null;
@@ -441,6 +491,51 @@ export function AdvisorProfileModal({
             )}
           </section>
 
+          <section className="advisor-modal-articles" aria-label="Published articles">
+            <div className="advisor-modal-articles__header">
+              <h4>Published Articles</h4>
+              {!isLoadingArticles && !articlesError && (
+                <span className="advisor-modal-articles__count">
+                  {articles.length} {articles.length === 1 ? "article" : "articles"}
+                </span>
+              )}
+            </div>
+
+            {isLoadingArticles ? (
+              <p className="advisor-empty-reviews" role="status">
+                Loading published articles...
+              </p>
+            ) : articlesError ? (
+              <div className="advisors-banner advisors-banner--error" role="alert">
+                {articlesError}
+              </div>
+            ) : articles.length === 0 ? (
+              <p className="advisor-empty-reviews">No published articles yet from this advisor.</p>
+            ) : (
+              <div className="advisor-modal-articles__grid">
+                {articles.map((article) => (
+                  <button
+                    key={article.id}
+                    type="button"
+                    className="advisor-article-card"
+                    onClick={() => setSelectedArticle(article)}
+                  >
+                    <div className="advisor-article-card__meta">
+                      <span className="advisor-article-card__topic">{article.topic}</span>
+                      <span className="advisor-article-card__info">
+                        {article.reading_time_minutes} min read &bull;{" "}
+                        {formatDateShort(article.published_at ?? article.updated_at)}
+                      </span>
+                    </div>
+                    <h5 className="advisor-article-card__title">{article.title}</h5>
+                    <p className="advisor-article-card__excerpt">{article.excerpt}</p>
+                    <span className="advisor-article-card__cta">Read article &rarr;</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+
           <section className="advisor-modal-reviews" aria-label="Student reviews">
             <div className="advisor-modal-reviews__header">
               <h4>Student Reviews ({advisor.reviews_count})</h4>
@@ -548,6 +643,12 @@ export function AdvisorProfileModal({
           </section>
         </div>
       </div>
+
+      <ArticleReaderModal
+        article={selectedArticle}
+        canManage={false}
+        onClose={() => setSelectedArticle(null)}
+      />
     </div>
   );
 }

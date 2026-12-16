@@ -13,6 +13,7 @@ const ARTICLES_PREFIX = "/api/v1/articles";
 export interface ListArticlesParams {
   topic?: ArticleTopic;
   search?: string;
+  author_id?: number;
   status?: ArticleStatus;
 }
 
@@ -23,6 +24,9 @@ export function listArticles(params: ListArticlesParams = {}): Promise<ArticleLi
   }
   if (params.search && params.search.trim()) {
     searchParams.set("search", params.search.trim());
+  }
+  if (params.author_id !== undefined) {
+    searchParams.set("author_id", String(params.author_id));
   }
   if (params.status) {
     searchParams.set("status", params.status);
